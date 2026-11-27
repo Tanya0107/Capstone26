@@ -80,6 +80,26 @@ export const strings = {
   // pilot in Phase 5. This screen shows what was submitted, nothing more.
   progressGainsNote:
     "מדדי שיפור בלמידה נמדדים במבחן לפני היחידה ואחריה, ולכן אינם מוצגים כאן.",
+
+  // Socratic bot (FR11, FR12, NFR8)
+  botTitle: "שאלו את המדריך",
+  // Said plainly, because a child who expects an answer and gets a question
+  // reads the bot as broken rather than as a teacher (FR11).
+  botIntro: "המדריך לא נותן תשובות. הוא שואל שאלות שיעזרו לכם להגיע לפתרון בעצמכם.",
+  botPlaceholder: "מה לא מסתדר? ספרו במה אתם מתקשים",
+  botSend: "שליחה",
+  botEmpty: "עוד לא שאלתם שאלה. גם שאלה קטנה היא התחלה טובה.",
+  botYou: "אני",
+  botTutor: "המדריך",
+  botThinking: "המדריך חושב על שאלה בשבילכם",
+  botEmptyMessage: "כתבו שאלה לפני השליחה",
+  botErrorTitle: "לא הצלחנו להביא שאלה מהמדריך",
+  botErrorNetwork: "אין חיבור לשרת כרגע.",
+  botErrorTimeout: "המדריך לקח יותר מדי זמן.",
+  botErrorForbidden: "התרגיל הזה לא שייך לכם.",
+  botErrorServer: "משהו השתבש אצלנו.",
+  botRetry: "נסו שוב",
+  botHintLevel: "רמז",
 } as const;
 
 /**
