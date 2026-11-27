@@ -76,6 +76,22 @@ service cloud.firestore {
       allow update, delete: if false; // append only log
     }
 
+    match /tutorTurns/{turnId} {
+      // FR13 transcript of the Socratic dialogue (D15). The backend writes it
+      // through the Admin SDK, which bypasses these rules, so every client
+      // write is refused outright rather than validated. That is deliberate:
+      // hintText is the server's own FR11 guarded output, and a transcript a
+      // student could write would be fiction, while Phase 5 reads this
+      // collection as evidence.
+      // Reads are allowed because the chat UI restores the conversation after
+      // a reload, which is the whole point of mirroring. A turn carries the
+      // hint, never the answer, so this grants a student nothing that the
+      // tutor did not already say to them.
+      allow read: if isTeacher()
+        || (isStudent() && resource.data.studentKey == request.auth.uid);
+      allow create, update, delete: if false; // Admin SDK only, append only
+    }
+
     match /feedbackMemoryBank/{memoryId} {
       allow read, write: if false; // backend (Admin SDK) only
     }

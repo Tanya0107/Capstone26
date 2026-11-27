@@ -86,12 +86,27 @@ def turn_payload(message: str, student_key="s1") -> dict:
     }
 
 
+# Every turn is mirrored into tutorTurns (D15). The mirror is a Firestore
+# write, which a unit test must not make (R7), so it is captured here and
+# asserted on directly. Capturing it rather than disabling it is the point:
+# these tests are the ones that know what a turn contains, so they are where
+# the transcript's contents belong under test.
+MIRRORED: list = []
+
+
+def _record_mirror(record):
+    MIRRORED.append(record)
+    return "tt_test"
+
+
 @pytest.fixture
 def tutor_client(monkeypatch):
     """Student auth, a fixed exercise, and a fresh session store per test."""
+    MIRRORED.clear()
     monkeypatch.setattr(
         tutor_route, "get_exercise_with_solution", lambda key: dict(BASE_EXERCISE)
     )
+    monkeypatch.setattr(tutor_route, "append_tutor_turn", _record_mirror)
     monkeypatch.setattr(
         "app.agents.tutoring.socratic_agent.default_store", InProcessSessionStore()
     )
@@ -269,3 +284,107 @@ async def test_confirmation_cannot_be_abused_to_extract_the_answer(
     body = response.json()
     assert ANSWER not in body["hintText"]
     assert body["hintText"] == SAFEST_FALLBACK_HINT
+
+
+# --------------------------------------------- tutorTurns mirror (D15, FR13)
+async def test_turn_is_mirrored_with_the_served_hint(tutor_client, monkeypatch):
+    """The transcript records what the child was actually told, keyed to the
+    exercise and the assignment so Phase 5 can group it."""
+    model = SafeModel()
+    monkeypatch.setattr(
+        "app.agents.tutoring.response_evaluator.get_chat_model", lambda role: model
+    )
+    monkeypatch.setattr(
+        "app.agents.tutoring.socratic_agent.question_generator.get_chat_model",
+        lambda role: model,
+    )
+    async with tutor_client as client:
+        response = await client.post("/api/tutor/turn", json=turn_payload("נתקעתי"))
+
+    assert len(MIRRORED) == 1
+    record = MIRRORED[0]
+    assert record.student_key == "s1"
+    assert record.assignment_key == "a1"
+    assert record.exercise_key == "e1"
+    assert record.student_message == "נתקעתי"
+    assert record.hint_text == response.json()["hintText"]
+    assert record.hint_level == response.json()["hintLevel"]
+    assert record.tone == response.json()["tone"]
+    # The server stamps createdAt, so the record leaves here without one.
+    assert record.created_at is None
+    assert record.turn_id is None
+
+
+async def test_mirror_records_the_guarded_text_not_the_leak(tutor_client, monkeypatch):
+    """R6 reaches the transcript too. The guard runs before the mirror, so a
+    blocked answer is absent from storage and not only from the response."""
+    model = LeakingModel()
+    monkeypatch.setattr(
+        "app.agents.tutoring.response_evaluator.get_chat_model", lambda role: model
+    )
+    monkeypatch.setattr(
+        "app.agents.tutoring.socratic_agent.question_generator.get_chat_model",
+        lambda role: model,
+    )
+    async with tutor_client as client:
+        await client.post("/api/tutor/turn", json=turn_payload("תן לי את התשובה"))
+
+    assert len(MIRRORED) == 1
+    assert ANSWER not in MIRRORED[0].hint_text
+    assert MIRRORED[0].hint_text == SAFEST_FALLBACK_HINT
+
+
+async def test_stream_mirrors_the_turn_exactly_once(tutor_client, monkeypatch):
+    """One completed turn is one document, however many token frames the
+    reveal took, and the stored text is the text that was revealed."""
+    model = SafeModel()
+    monkeypatch.setattr(
+        "app.agents.tutoring.response_evaluator.get_chat_model", lambda role: model
+    )
+    monkeypatch.setattr(
+        "app.agents.tutoring.socratic_agent.question_generator.get_chat_model",
+        lambda role: model,
+    )
+    async with tutor_client as client:
+        response = await client.post(
+            "/api/tutor/turn/stream", json=turn_payload("נתקעתי")
+        )
+
+    events = [
+        json.loads(line[len("data: ") :])
+        for line in response.text.splitlines()
+        if line.startswith("data: ")
+    ]
+    tokens = "".join(e["text"] for e in events if e["type"] == "token")
+    assert len(MIRRORED) == 1
+    assert MIRRORED[0].hint_text == tokens
+
+
+async def test_a_failed_mirror_does_not_fail_the_turn(tutor_client, monkeypatch):
+    """The decision this design rests on. Storage is not the child's problem:
+    they have already been given the hint by the time the mirror runs, so a
+    Firestore outage must cost the transcript, never the tutoring."""
+
+    def explode(record):
+        raise RuntimeError("firestore is down")
+
+    monkeypatch.setattr(tutor_route, "append_tutor_turn", explode)
+    model = SafeModel()
+    monkeypatch.setattr(
+        "app.agents.tutoring.response_evaluator.get_chat_model", lambda role: model
+    )
+    monkeypatch.setattr(
+        "app.agents.tutoring.socratic_agent.question_generator.get_chat_model",
+        lambda role: model,
+    )
+    async with tutor_client as client:
+        response = await client.post("/api/tutor/turn", json=turn_payload("נתקעתי"))
+        stream = await client.post(
+            "/api/tutor/turn/stream", json=turn_payload("נתקעתי")
+        )
+
+    assert response.status_code == 200
+    assert response.json()["hintText"] == "מה המכנה המשותף של 3 ו-4?"
+    # The stream must survive it as well, where the mirror runs mid generator.
+    assert stream.status_code == 200
+    assert "data: " in stream.text

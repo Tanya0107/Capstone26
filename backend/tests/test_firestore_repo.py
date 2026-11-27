@@ -20,6 +20,7 @@ from app.core.schemas import (
     StoredCurriculumModule,
     StoredExercise,
     TelemetryEvent,
+    TutorTurnRecord,
 )
 
 
@@ -193,3 +194,41 @@ def test_telemetry_append_and_memory_round_trip():
     assert memory_id
     recent = fetch_similar_memories(vector=[0.1, 0.2, 0.3], k=5)
     assert any(m["memoryId"] == memory_id for m in recent)
+
+
+def test_tutor_turn_mirror_round_trip():
+    """The stored document shape the chat UI and Phase 5 both read (D15)."""
+    from app.core.firestore import append_tutor_turn, get_db
+
+    turn_id = append_tutor_turn(
+        TutorTurnRecord(
+            student_key="s_turn",
+            assignment_key="a_turn",
+            exercise_key="e_turn",
+            student_message="I am stuck on the common denominator",
+            hint_text="What do the two denominators have in common?",
+            hint_level=2,
+            tone="encouraging",
+        )
+    )
+    assert turn_id
+
+    db = get_db()
+    stored = db.collection("tutorTurns").document(turn_id).get().to_dict()
+    assert stored["studentKey"] == "s_turn"
+    assert stored["exerciseKey"] == "e_turn"
+    assert stored["hintLevel"] == 2
+    assert stored["tone"] == "encouraging"
+    # camelCase on the wire, snake_case in Python (ApiModel alias generator).
+    assert "student_key" not in stored
+    # The server stamps it, so it is present without the caller sending one.
+    assert stored["createdAt"] is not None
+    # The transcript is addressed by query, so the keys the client filters on
+    # have to be on the document itself.
+    found = list(
+        db.collection("tutorTurns")
+        .where("studentKey", "==", "s_turn")
+        .where("exerciseKey", "==", "e_turn")
+        .stream()
+    )
+    assert len(found) == 1

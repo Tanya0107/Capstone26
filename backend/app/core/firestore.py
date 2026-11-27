@@ -24,6 +24,7 @@ from app.core.schemas import (
     ExerciseSolution,
     FeedbackMemoryRecord,
     TelemetryEvent,
+    TutorTurnRecord,
 )
 
 
@@ -140,6 +141,28 @@ def append_telemetry_event(event: TelemetryEvent) -> None:
     doc = event.model_dump(by_alias=True, exclude={"event_id", "timestamp"})
     doc["timestamp"] = event.timestamp or firestore.SERVER_TIMESTAMP
     ref.set(doc)
+
+
+def append_tutor_turn(record: TutorTurnRecord) -> str:
+    """Append only write into tutorTurns (D15, FR13 history). Returns the id.
+
+    Written here rather than by the browser because the hint text is the
+    server's own output and the FR11 leak guard ran on this side. A client
+    written transcript could disagree with what the tutor actually said, and
+    it is the transcript that Phase 5 analyses.
+
+    createdAt is the server clock, which is the opposite of the choice D22
+    made for telemetry beats. The reason the cases differ: a beat may sit in
+    an offline queue for minutes and its own timestamp is the measurement,
+    while a turn is written by the server the moment it finishes generating,
+    so there is no gap for a server stamp to collapse.
+    """
+    db = get_db()
+    ref = db.collection("tutorTurns").document()
+    doc = record.model_dump(by_alias=True, exclude={"turn_id", "created_at"})
+    doc["createdAt"] = firestore.SERVER_TIMESTAMP
+    ref.set(doc)
+    return ref.id
 
 
 def save_feedback_memory(record: FeedbackMemoryRecord) -> str:
