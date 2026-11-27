@@ -234,3 +234,43 @@ sequence restarts per session.
 The collection is written by students and read by teachers. A student cannot
 read even their own events, which is deliberate, and `firebase/rules.test.ts`
 pins it.
+
+## Step 4.6 post freeze notes (Socratic bot and the tutorTurns mirror)
+
+No endpoint was added or changed, so the OpenAPI freeze is untouched. Both
+tutor routes gained one side effect: a completed turn is mirrored into a new
+Firestore collection. `TutorTurnRecord` in `backend/app/core/schemas.py` and
+`TutorTurnRecord` in `frontend/src/types/models.ts` are the contract for that
+document and are the R5 pair.
+
+Document shape in `tutorTurns`, camelCase on the wire as everywhere else:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `studentKey` | string | The owner. Equality filter on this is what makes a client query provable under the rules |
+| `assignmentKey` | string | So Phase 5 can group a transcript by assignment |
+| `exerciseKey` | string | The thread is per exercise, because a hint ladder does not carry across problems |
+| `studentMessage` | string | What the child asked, verbatim |
+| `hintText` | string | What the tutor answered, after the FR11 guard. Never the answer |
+| `hintLevel` | number | Ladder position the server chose, 1 is gentlest |
+| `affectiveState` | enum | Server inferred (FR12). The client never infers it |
+| `tone` | enum | neutral, encouraging or energizing |
+| `createdAt` | timestamp | Server clock, see D23 (b) for why this differs from a telemetry beat |
+
+Who writes it: the backend only, through the Admin SDK. The security rules
+refuse every client write, so a document in this collection is the server's
+own statement of what was said. Reads are allowed for the owning student and
+for any teacher.
+
+How to read it, for whoever writes the Phase 5 analytics. One document is one
+exchange, so a conversation is the documents for a `studentKey` and an
+`exerciseKey` ordered by `createdAt`, and the help request count for HSR
+still comes from `telemetryEvents.hsrcCount` and not from counting rows here.
+The two can disagree: a turn that failed before the model answered still
+counts as a help request and leaves no transcript row, and a mirror write
+that failed leaves a help request with no row either. Treat `tutorTurns` as
+what was said and `telemetryEvents` as what was asked for.
+
+The client query needs the `tutorTurns(studentKey, exerciseKey, createdAt)`
+composite index declared in `firebase/firestore.indexes.json`. The emulator
+builds indexes on demand, so the declaration is what makes it real.

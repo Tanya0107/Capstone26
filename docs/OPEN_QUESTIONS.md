@@ -68,6 +68,21 @@ or deciding to run the pilot and Step 5.5 on a declared draft corpus and
 saying so in the book, next to the alignment numbers rather than in a
 footnote.
 
+Q16 (found in Step 4.6, blocks nothing, affects FR11 presentation and the
+demo) - The tutor writes Markdown and emoji, and the chat renders text
+literally. A real hint from the acceptance run contained `**` around a phrase
+and a trailing emoji, so a child sees the asterisks as characters on screen.
+There are two places to fix it and they are not equivalent. Changing the
+tutor prompt in `agents/tutoring` to forbid formatting is the clean fix,
+since the hint is spoken text and nothing downstream wants markup, but it is
+Phase 3 code and R2 keeps Step 4.6 out of it. Rendering Markdown in
+`SocraticBot` instead would mean parsing model output into HTML inside a
+child facing component, which buys a formatting feature and a sanitisation
+problem at the same time. Stripping the markers in the client is a third
+option and is the one that hides a prompt defect behind a cosmetic patch.
+Recommendation is the prompt, folded into the next Phase 3 touch or Step 5.1,
+and a note in the demo script until then so nobody is surprised live.
+
 Q10, Q11 and Q12 are resolved, see docs/DECISIONS.md D13, D14 and D12.
 D13 (the NFR2 re-scope) was accepted on 2026-11-19. It still changes a
 requirement set in the approved Phase A book, so the deviation and its

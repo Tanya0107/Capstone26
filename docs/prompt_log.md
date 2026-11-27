@@ -972,3 +972,100 @@ the student dashboard that `@next/next/no-assign-module-variable` forbids
 because it shadows the CommonJS `module` object. Fixed by renaming it. In
 this step `next lint` and `tsc --noEmit` both ran here at exit 0, so ESLint
 has now seen the Step 4.4 code as well as this step's.
+
+## Step 4.6 evidence, Socratic bot UI and the transcript mirror (2026-11-27)
+
+`evaluation/results/dev_runs/socratic_bot_demo.json`, 23 checks and 0
+failures, four real tutor turns against the emulator through the real
+workspace. Gates at the end of the step: `tsc --noEmit` 0, `next lint` 0,
+`next build` 0, rules 40 of 40, `pytest` 188 passed.
+
+### What the run shows
+
+The reveal passed through 4 distinct DOM states, at 47, 71, 94 and 102
+characters, over 1.98s, and the SSE wire read directly carried 8 token
+frames and 1 done frame. The typing indicator was seen on every turn. HSR
+went 0 to 1 to 2, one per question, and an empty send was refused without
+counting. Moving to the next exercise left the thread at 0 turns. A reload
+restored both turns of the current exercise, with `data-history` and the
+thread's own turn count agreeing at 2. Across the whole run, 4 completed
+turns produced exactly 4 documents.
+
+The leak guard was re-verified in four places at once: the canary planted in
+`exerciseSolutions.correctAnswer` appeared in none of the DOM, any response
+body read by the browser, the raw SSE wire, or the stored transcript. The
+last of those is new in this step and is the one that matters for storage:
+the guard runs before the mirror, so a blocked answer is absent from
+Firestore and not only from the screen.
+
+### The instrument was measuring nothing, which took two runs to find
+
+The first fixture gave the exercise authored Socratic hints.
+`question_generator.authored_hint` returns a stored hint at that level with
+no model call at all, so every hint in that run was teacher text passing
+through the ladder's plumbing, and the FR11 guard was never exercised on the
+only thing it guards, which is generated text. It also produced a single 24
+character frame, so there was no reveal to observe either. The tell was the
+hint arriving in English, which traced back to a fixture in
+`backend/tests/test_firestore_repo.py`. With `socraticHints: []` the model
+had to generate, and the adversarial demand then produced a real refusal
+followed by a redirect question.
+
+Two harness faults, neither a product fault. The wait after a send required
+the thread to grow by two turns, which an error path can never satisfy, so
+the first run spent 60s and learned nothing. It now also returns on
+`bot-error` and throws with its text, and the console errors and a DOM
+snapshot are recorded in `finally` rather than on the happy path, because
+the console is most useful exactly when the run threw. The second run then
+waited 30s for an `exercise-next` button to enable, which does not exist:
+Step 4.4's submit already advances the workspace.
+
+### A presentation defect, recorded as Q16 rather than fixed here
+
+The model's hint text contains Markdown emphasis markers and an emoji, and
+the component renders text literally, so a child sees the asterisks. The
+clean fix is the tutor prompt in `agents/tutoring`, which is Phase 3 code,
+and R2 keeps this step out of it. Rendering Markdown inside a child facing
+component would buy a sanitisation problem along with the formatting, and
+stripping the markers in the client would hide a prompt defect behind a
+cosmetic patch. Logged as Q16 with the recommendation.
+
+### The machine pathology is solved, and it was not Gatekeeper
+
+Phase 4 recorded several unexplained incidents: `next build` failing with
+`ETIMEDOUT` and errno -60, which is a network error code for a local file,
+`pytest` taking 52 minutes against CI's 52 seconds, a 15 minute uvicorn
+startup, and a 600s `tsc`. One cause explains all of them. The project sat
+on the Desktop with macOS Desktop and Documents syncing on, so the whole
+tree lived inside the iCloud file provider. A `sample` of a stalled uvicorn
+showed 2599 of 2601 samples blocked in `read(2)` under
+`_io_FileIO_readall_impl`, and a 2 MB shared library took 1.45s at 0% CPU,
+about 1.4 MB/s. The earlier attribution to a Gatekeeper and `syspolicyd`
+pathology was wrong and is withdrawn: those numbers are I/O, not
+verification, and the absence of `.icloud` placeholders only meant the files
+were materialized, not that they were local.
+
+With the user's approval the project moved to `~/Developer`. The move itself
+is worth recording, because the obvious way fails: `cp -a` of the whole tree
+ran for 33 hours of wall clock and then died, with every single failure being
+`fcopyfile failed: Operation timed out` and every single one inside
+`node_modules`. The provider cannot sustain tens of thousands of small file
+reads. What worked was copying only the project, 425 files including `.git`,
+both env files and the uncommitted work, with `rsync -a` excluding
+`node_modules`, `.venv`, `.next` and the caches, which finished in 0.16
+seconds, and then rebuilding the dependency trees at the destination from
+their lockfiles. The move was verified by object store rather than by eye:
+`git fsck` clean, equal HEAD, equal md5 of `for-each-ref`, equal md5 of
+`status --porcelain`, and a per file md5 of all six uncommitted files.
+
+One trap in that rebuild. `backend/requirements.txt` is unpinned, `>=`
+throughout, so recreating the venv from it would have silently re-resolved
+124 packages under a suite that passes 188 tests. A `pip freeze` was taken
+from the old venv first and the new one installed from that, and a second
+freeze afterwards was byte identical, so the dependency set is provably
+unchanged.
+
+The same measurements after the move, for the record: `pytest` 26s against 52
+minutes, `tsc` seconds against 600s, `npm ci` 796 packages in 13s, the
+emulator and the backend up immediately, the dev server ready in 2.1s, and
+`next build` finishing at all for the first time on this machine.
