@@ -1152,3 +1152,99 @@ repository, but the restore is manual each time. Starting it with
 restart. Not done here, because the emulator command appears in the CI
 workflow, both PR descriptions and the run instructions, and changing it is a
 workflow decision rather than part of this step.
+
+## Step 5.2 evidence, analytics (2026-11-28)
+
+Gates: `pytest` 213 passed with 0 skipped, `tsc --noEmit` 0, `next lint` 0,
+rules 40 of 40. Acceptance in
+`evaluation/results/dev_runs/analytics_dashboard.json`, 14 checks against a
+synthetic fixture whose expected values are worked out by hand in the
+harness.
+
+### The formulas were underdetermined, and the repository decided them
+
+The step says to implement the metrics "per docstrings", and the docstrings
+are one line each. The definitions only become computable once the shape of
+the data is taken into account, and in two cases exactly one reading
+survives contact with it. Recorded as D25.
+
+A beat is one 15 second interval, so a median taken over beats would be 15
+for every student forever. ATT therefore has to be the median of *spells* of
+work, which means reassembling beats into spells, which is the only reading
+under which `IDLE_CUTOFF_SECONDS` has anything to do: idle produces no beat
+at all (D22 d), so a wide gap between beats is the only evidence that a
+child stopped. The fixture makes that visible rather than theoretical:
+student s02 accrued 45 active seconds in two spells separated by 185s, and
+their ATT is 22.5 and not 45.
+
+TCV could have been the wall clock between `startedAt` and `completedAt`,
+and that would report a child who starts on Monday and finishes on Tuesday
+as having spent a day solving one unit. Summing the beats is both the only
+idle-excluded time available and the honest number.
+
+### A null is not a zero, and the dashboard says so
+
+The skeleton typed these functions `-> float`, and returning 0.0 for "no
+telemetry" would have been the smaller change. It would also have merged the
+two students a teacher most needs to tell apart: the child who worked and
+asked for nothing, whose HSR is a real 0.0, and the child who never opened
+the unit, who has no HSR at all. The functions now return None,
+`StudentAnalyticsRow` already modelled that with optional fields, and the
+table prints a dash with a status of not started. The acceptance run checks
+both halves, including that the chart draws nothing at all where a value is
+missing.
+
+`ngs` is null in every row and will be until Step 5.6, because Hake's gain
+needs a pre test and a post test and no collection holds either. The screen
+carries a sentence saying so, which is R1 applied to a dashboard rather than
+to a document.
+
+### What the acceptance run shows
+
+A fixture of 10 heartbeats across 3 students, written in the browser's own
+shape with ISO string timestamps, through the real screen as a signed in
+teacher:
+
+| Student | ATT | TCV | HSR | Status |
+| --- | --- | --- | --- | --- |
+| s01 | 30 | 105 | 1.5 | finished |
+| s02 | 22.5 | null | 0 | working |
+| s03 | null | null | null | never started |
+
+Every one of those reproduced the hand computed value exactly. The summary
+counted 3 on the roster, 2 started, 1 completed and 1 with no data. The
+analytics response was searched for emails, name fields and exercise text
+with no hit (NFR5), while the Hebrew display names were nevertheless on
+screen, which is the browser side join working.
+
+### Two wrong assertions about the chart, and one harness bug
+
+One check failed three times and the product was right on every one of them.
+It is worth writing down because the thing I was wrong about turned out to
+matter for this step's whole subject.
+
+First I asserted the seconds chart would draw 3 bars for its 3 values. It
+reported 4, because recharts emits a `<g class="recharts-bar-rectangle">`
+for every data point in every series, including the student who has no TCV.
+So I changed the check to measure bounding boxes instead, expecting 4
+elements with 3 of them visible. That reported 3 and 3, which was the second
+wrong expectation: recharts puts a `<path>` inside that group only when
+there is a bar with height, so the count of paths had already excluded the
+missing value and there was no zero sized box to find.
+
+The measured behaviour, now asserted directly, is that the seconds chart has
+4 slots and 3 drawn paths, and the HSR chart has 2 slots and 1 drawn path.
+The HSR number is the interesting one: s02's HSR is a real 0.0, and a zero
+bar has no height, so it draws nothing at all, exactly like a missing value.
+That is ordinary bar chart behaviour rather than the chart hiding something,
+and it is unambiguous here only because students with no telemetry are left
+off the chart entirely, so inside the chart an absent bar can only mean zero.
+It is also the reason the table rather than the chart is the authority for
+exact values: there, 0.00 and a dash are plainly different, which is the
+distinction this entire step is built on.
+
+Separately, the first attempt to run the harness seeded no users. The wait
+loop checked Firestore on 8080 and the seeder needs the Auth emulator on
+9099, which was not up yet, so the run proceeded against an empty user
+table. Same class of mistake as the earlier waiting bugs in this project:
+waiting on a signal adjacent to the one that matters.

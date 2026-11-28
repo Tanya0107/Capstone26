@@ -274,3 +274,62 @@ what was said and `telemetryEvents` as what was asked for.
 The client query needs the `tutorTurns(studentKey, exerciseKey, createdAt)`
 composite index declared in `firebase/firestore.indexes.json`. The emulator
 builds indexes on demand, so the declaration is what makes it real.
+
+## Step 5.2 post freeze notes (analytics)
+
+No change to the contract's shape. `GET
+/api/analytics/assignment/{assignmentKey}` and `AssignmentAnalytics` were
+frozen in Phase 2 and the route was a stub, so this step filled it in
+without touching any path, schema, parameter or status code.
+
+`docs/openapi.phase2.json` was nevertheless re-exported, and it is worth
+saying why rather than letting a diff in a file named "frozen" look like
+drift. FastAPI serves a route's docstring as the endpoint description, and
+the frozen text for this endpoint was a TODO describing the work this step
+has now done, including a caching suggestion that was deliberately not
+taken. Leaving it in place would have meant serving a stale plan as
+documentation. A field by field comparison of the served spec against the
+frozen one found exactly one difference, that description, which is what
+`test_response_schema_snapshot` is for and what its own instructions
+prescribe for an intentional change. `models.ts` needed nothing, because no
+model changed (R5).
+
+What follows is what the values mean, because the nulls carry information
+that the types do not.
+
+**A null is not a zero.** Every metric field is optional, and null means no
+measurement exists, while 0 means a measured zero. The two cases a reader
+must keep apart:
+
+| Row | Meaning |
+| --- | --- |
+| `attSeconds: null`, `completed: false` | The student has no telemetry at all, so they never worked in the unit |
+| `hsr: 0` | The student worked and asked the tutor for nothing, which is a real result |
+| `tcvSeconds: null` with an `attSeconds` present | The student is working and has not finished, so time to solve does not exist yet |
+| `ngs: null` | Always, until the pilot. See below |
+
+**Every row the roster has.** The student list comes from the assignment's
+`assignedTo`, not from whoever has telemetry, so a student who never opened
+the unit still appears with nulls. That is deliberate: the child who has not
+started is the one a teacher most needs to see, and they exist in no other
+collection.
+
+**`ngs` is always null in Phase 5 Step 5.2.** Hake's normalized gain needs a
+pre test and a post test score and no collection in the Fig 4 schema holds
+either. They arrive with the pilot in Step 5.6. A zero here would be an
+invented learning gain, which R1 forbids.
+
+**No personal data crosses this endpoint (NFR5).** Rows are keyed by
+`studentKey` and carry numbers only. The dashboard joins display names in
+the browser from the `users` collection, which `firestore.rules` already
+lets a teacher read, so a name never travels through the backend.
+
+**Authorisation is any teacher, matching the rules.** `firestore.rules`
+already lets any teacher read `telemetryEvents` and `studentProgress`, so
+restricting this route to the assignment's own teacher would be stricter
+than the database underneath it and therefore cosmetic. Tightening it means
+tightening the rules in the same change.
+
+Not cached, deliberately, against the skeleton's own suggestion of 60s, and
+the event read is deliberately unlimited. See D25 for both, and for the
+formulas the numbers are computed with.
