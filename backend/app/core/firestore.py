@@ -12,6 +12,7 @@ from typing import Optional
 
 import firebase_admin
 import google.auth.credentials
+from google.cloud.firestore_v1.base_query import FieldFilter
 from google.cloud.firestore_v1.base_vector_query import DistanceMeasure
 from google.cloud.firestore_v1.vector import Vector
 from firebase_admin import credentials, firestore
@@ -211,6 +212,44 @@ def count_feedback_memories(limit: int = 1) -> int:
     """Cheap emptiness probe for the cold start loader."""
     db = get_db()
     return sum(1 for _ in db.collection("feedbackMemoryBank").limit(limit).stream())
+
+
+def fetch_assignment_analytics_inputs(assignment_key: str) -> Optional[dict]:
+    """Everything one assignment's analytics needs, in three reads (FR8).
+
+    Returns None when the assignment does not exist, so the route can answer
+    404 rather than an empty dashboard that looks like a class which did no
+    work.
+
+    The roster comes from the assignment itself rather than from whoever
+    happens to have telemetry, because a teacher needs to see the student who
+    has not started at all, and that student appears in no other collection.
+
+    No limit is placed on the event read. One beat is 15 seconds, so a class
+    of 12 working for an hour is a few thousand documents, which is fine, and
+    a term of use would be more. A limit is still the wrong fix: it would
+    silently drop beats and understate every metric computed from them, and a
+    metric that is quietly wrong is worse than a query that is slow. If this
+    needs to scale, the shape to reach for is a periodic rollup document, not
+    a truncated read.
+    """
+    db = get_db()
+    assignment = db.collection("assignments").document(assignment_key).get()
+    if not assignment.exists:
+        return None
+    events = [
+        doc.to_dict()
+        for doc in db.collection("telemetryEvents")
+        .where(filter=FieldFilter("assignmentKey", "==", assignment_key))
+        .stream()
+    ]
+    progress = [
+        doc.to_dict()
+        for doc in db.collection("studentProgress")
+        .where(filter=FieldFilter("assignmentKey", "==", assignment_key))
+        .stream()
+    ]
+    return {"assignment": assignment.to_dict(), "events": events, "progress": progress}
 
 
 def get_exercise_with_solution(exercise_key: str) -> Optional[dict]:
