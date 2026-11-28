@@ -1069,3 +1069,86 @@ The same measurements after the move, for the record: `pytest` 26s against 52
 minutes, `tsc` seconds against 600s, `npm ci` 796 packages in 13s, the
 emulator and the backend up immediately, the dev server ready in 2.1s, and
 `next build` finishing at all for the first time on this machine.
+
+## Step 5.1 evidence, test hardening (2026-11-28)
+
+Gates: `pytest` 189 passed with 0 skipped, rules 40 of 40, `tsc --noEmit` 0,
+`next lint` 0. All three CI jobs were also run locally in the exact shape the
+workflow now uses them, including the backend job inside
+`firebase emulators:exec`.
+
+### What was actually skipping, and why that mattered
+
+The step says to un-skip everything remaining. A survey found exactly one
+real skip marker in the whole repository, the emulator guard on
+`test_firestore_repo`, and no `.skip` or `.only` anywhere in the rules suite
+or the frontend. But that one marker was doing more damage than its count
+suggests: the backend CI job had no emulator, so **5 of 189 tests never ran
+in CI and the job reported green anyway**. The repository's only integration
+tests were the ones CI was quietly not running.
+
+Three things fix that, recorded as D24. The backend job now installs Java and
+the Firebase CLI and runs the suite inside `emulators:exec`. A new
+`REQUIRE_EMULATOR` variable, set by that job, turns a missing emulator into a
+failed run before collection rather than a green run full of skips.
+`pytest.ini` gained `-ra`, so a skip now prints its reason instead of being a
+digit in a summary line.
+
+All three states were measured rather than assumed. With the emulator up and
+the flag set: 189 passed, 0 skipped. With the flag set and
+`FIRESTORE_EMULATOR_HOST` pointed at a dead port: the run fails with exit 4
+and a message naming the port. With the flag unset and the same dead port:
+184 passed and 5 skipped, with all five reasons printed.
+
+A detail worth keeping: the probe reads `FIRESTORE_EMULATOR_HOST` rather than
+assuming localhost, because `emulators:exec` sets it to 127.0.0.1 in CI. A
+hardcoded probe would have disagreed with the client the code under test
+actually builds, and the guard would have fired against a perfectly healthy
+emulator.
+
+### The end to end test, and what it refuses to claim
+
+`backend/tests/test_e2e_teacher_to_student.py` is one test that walks a
+teacher's goals through to a completed unit, with real Firestore and faked
+models, which is the combination the guide asks for. Every other test in the
+suite fakes Firestore too, so this is the only place where the documents one
+layer writes are the documents the next layer reads. It checks R6 and the
+FR11 guard on the stored documents rather than on models, with a per run
+canary in the answer so "no answer reached the student" is a claim about this
+run's own data.
+
+Two limits are written into the test rather than left for a reader to
+discover. Publishing is a client side batch in the browser (D21), so there is
+no server function to call and the test writes those documents itself, which
+makes it a copy of client logic that can drift: if `review.publishModule`
+renames a field, this test keeps passing while the product breaks. The field
+names are independently pinned by what the security rules require, and the
+two files name each other. And the Admin SDK bypasses security rules, so this
+test cannot show that a student may read what they read. That is the rules
+suite's job and is deliberately not duplicated, because a test that appears
+to prove authorisation while bypassing it is worse than no test at all.
+
+### A deprecation that was a scheduled CI failure
+
+The first green run of the new test printed warnings from
+`google-cloud-firestore` about positional `where` arguments. Only tests used
+that form, app code did not, and `scripts/dev_latency_runs.py` already used
+the modern `filter=FieldFilter(...)`, so the fix was local and cheap. Worth
+recording because of what it implies: `requirements.txt` pins nothing, so a
+warning like that is a CI failure scheduled for whenever the library drops
+the old form, with no commit to blame. Logged as Q17 together with the fact
+that CI runs Python 3.12 while development runs 3.13.9. Pinning is the fix
+and is deliberately not done here, because the versions on hand were frozen
+under 3.13 and writing them into a file CI installs under 3.12 could break
+the one thing this step has to deliver.
+
+### An emulator habit worth changing
+
+The Firestore emulator keeps nothing when its process ends unless it is told
+to, so the Phase 3 dataset restored during Step 4.6 was gone again by the
+start of this step. Nothing was lost, since the backup is outside the
+repository, but the restore is manual each time. Starting it with
+`--import=<dir> --export-on-exit` would make the dev dataset survive a
+restart. Not done here, because the emulator command appears in the CI
+workflow, both PR descriptions and the run instructions, and changing it is a
+workflow decision rather than part of this step.

@@ -53,3 +53,16 @@ detection (FR12).
 
 Terminology note: Fig 1 says Teachable Agent. Architecture docs and code use
 Socratic Tutoring Agent and Pedagogical Bot. Same component.
+
+End to end coverage (Step 5.1): one automated test,
+`backend/tests/test_e2e_teacher_to_student.py`, walks the whole chain in a
+single run against the Firestore emulator with the models faked. It covers
+Create Enrichment Program through to Solve Enrichment Problems: a teacher's
+goals produce a persisted module (FR1, FR2, FR4), the answer is split away
+from the student readable exercise (R6), a publish makes the unit reachable
+by one student (FR9), the tutor answers a demand for the answer without
+giving it and the turn is mirrored (FR11, FR13), a help request is logged
+(the HSR numerator, FR8 inputs), and progress reaches completion (FR10,
+FR13). What it deliberately does not cover is authorisation, because the
+Admin SDK bypasses security rules: that proof is `firebase/rules.test.ts`.
+See D24 for both boundaries.
