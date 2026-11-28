@@ -4,9 +4,15 @@ Skipped automatically when the emulator is not running, per conftest
 principles. CI runs the backend job without an emulator, so these are a
 local and rules-job concern.
 """
-import socket
-
 import pytest
+
+# FieldFilter rather than positional where arguments. The positional form
+# is deprecated and warns on every call, and requirements.txt is unpinned,
+# so the warning is a scheduled CI failure. scripts/dev_latency_runs.py
+# already uses this form (Step 5.1).
+from google.cloud.firestore_v1.base_query import FieldFilter
+
+from tests.conftest import needs_emulator
 
 from app.core.schemas import (
     AssessmentBundle,
@@ -24,17 +30,9 @@ from app.core.schemas import (
 )
 
 
-def _emulator_running(host: str = "localhost", port: int = 8080) -> bool:
-    try:
-        with socket.create_connection((host, port), timeout=0.5):
-            return True
-    except OSError:
-        return False
-
-
-pytestmark = pytest.mark.skipif(
-    not _emulator_running(), reason="Firestore emulator is not running"
-)
+# One shared definition, in conftest, so this file and the end to end walk
+# cannot disagree about whether the emulator is there (Step 5.1).
+pytestmark = needs_emulator
 
 
 @pytest.fixture
@@ -94,7 +92,9 @@ def test_curriculum_package_round_trip(sample_package):
 
     # Decoupling: exercises are separate docs linked by moduleKey
     exercises = list(
-        db.collection("exercises").where("moduleKey", "==", module_key).stream()
+        db.collection("exercises")
+        .where(filter=FieldFilter("moduleKey", "==", module_key))
+        .stream()
     )
     assert len(exercises) == 3
     exercise_ids = {snap.id for snap in exercises}
@@ -175,7 +175,9 @@ def test_telemetry_append_and_memory_round_trip():
     )
     db = get_db()
     events = list(
-        db.collection("telemetryEvents").where("studentKey", "==", "s_repo").stream()
+        db.collection("telemetryEvents")
+        .where(filter=FieldFilter("studentKey", "==", "s_repo"))
+        .stream()
     )
     assert events
     stored = events[0].to_dict()
@@ -227,8 +229,8 @@ def test_tutor_turn_mirror_round_trip():
     # have to be on the document itself.
     found = list(
         db.collection("tutorTurns")
-        .where("studentKey", "==", "s_turn")
-        .where("exerciseKey", "==", "e_turn")
+        .where(filter=FieldFilter("studentKey", "==", "s_turn"))
+        .where(filter=FieldFilter("exerciseKey", "==", "e_turn"))
         .stream()
     )
     assert len(found) == 1
