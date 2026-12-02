@@ -22,6 +22,14 @@ Open ended subjects (history, literature, science explanations)
   The guard appends factual_error and unsupported_claim issues for any
   failed claim the report missed.
 
+Both modes, the leak check (Q18, D27)
+  hint_audit checks every hint and scaffold step for a stated answer
+  without any model and raises hallucinated_step on a hit, the issue the
+  critic prompt names for it and the Step 5.4 stress test showed the model
+  never raises. Scaffold steps reach students unscreened, so this is the
+  only answer check they get. A model audit pass was tried for the same
+  gap and reverted, it rejected 7 of 12 clean controls (D27).
+
 Both modes: approval is enforced locally. Any wrong_answer,
 hallucinated_step or factual_error forces approved False regardless of
 what the model said. Output is a CriticReport. approved False routes the
@@ -38,6 +46,7 @@ from pydantic import BaseModel, Field
 
 from app.agents.base import BaseAgent
 from app.agents.pipeline.answer_compare import answers_equivalent
+from app.agents.pipeline.hint_audit import leaking_texts
 from app.config import subject_type
 from app.core.schemas import CriticIssue, CriticReport, Exercise
 
@@ -67,6 +76,28 @@ class Pass1Claims(BaseModel):
     claims: list[VerifiedClaim]
 
 
+FIELD_LABELS = {"scaffold_steps": "שלב פיגום", "socratic_hints": "רמז"}
+
+
+def merge_issues(report: CriticReport, extra: list[CriticIssue]) -> None:
+    """Add issues the report does not already carry for that exercise and
+    type. Several findings of one type on one exercise become one issue
+    with every detail, so lesson design sees all of them."""
+    flagged = {(issue.exercise_order, issue.issue_type) for issue in report.issues}
+    grouped: dict[tuple[int, str], list[str]] = {}
+    for issue in extra:
+        key = (issue.exercise_order, issue.issue_type)
+        if key in flagged:
+            continue
+        details = grouped.setdefault(key, [])
+        if issue.detail not in details:
+            details.append(issue.detail)
+    for (order, issue_type), details in grouped.items():
+        report.issues.append(
+            CriticIssue(exercise_order=order, issue_type=issue_type, detail="\n".join(details))
+        )
+
+
 class CriticAgent(BaseAgent):
     name = "critic"
     prompt_file = "critic.md"
@@ -84,6 +115,8 @@ class CriticAgent(BaseAgent):
             report = await self._review_quantitative(system, state, exercises)
         else:
             report = await self._review_open_ended(system, state, exercises)
+
+        merge_issues(report, self._leak_issues(exercises))
 
         # Local approval rule, never trust the model's own verdict alone
         if any(issue.issue_type in HARD_ISSUES for issue in report.issues):
@@ -247,6 +280,20 @@ class CriticAgent(BaseAgent):
                 continue
             confirmed[order] = (stated, first)
         return confirmed
+
+    @staticmethod
+    def _leak_issues(exercises: list[Exercise]) -> list[CriticIssue]:
+        return [
+            CriticIssue(
+                exercise_order=finding.exercise_order,
+                issue_type="hallucinated_step",
+                detail=(
+                    f"{FIELD_LABELS[finding.field]} {finding.index + 1} חושף את "
+                    f"התשובה: {finding.text}"
+                ),
+            )
+            for finding in leaking_texts(exercises)
+        ]
 
     async def _review_open_ended(
         self, system: str, state: dict, exercises: list[Exercise]

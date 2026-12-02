@@ -45,7 +45,7 @@ import json
 
 from app.agents.pipeline.critic_agent import CriticAgent
 from app.core.llm import ResilientChatModel
-from app.core.schemas import Exercise, LessonUnit
+from app.core.schemas import Exercise, LessonUnit, SocraticHint
 from tests.conftest import FakeChatModel
 
 
@@ -206,3 +206,80 @@ async def test_model_raised_wrong_answer_kept_when_guard_disagreed(sample_reques
     report = state["critic_report"]
     assert report.approved is False
     assert report.issues[0].issue_type == "wrong_answer"
+
+
+# ------------------------------------------------------- leak check, Q18
+def exercise_with_steps(answer="17/12", steps=None, hints=None, prompt="כמה זה 2/3 ועוד 3/4?"):
+    return [
+        LessonUnit(
+            title="שברים",
+            objectives=["חיבור שברים"],
+            hook="מתכון",
+            exercises=[
+                Exercise(
+                    order=1,
+                    prompt=prompt,
+                    correct_answer=answer,
+                    scaffold_steps=steps or ["מצאו מכנה משותף ל-3 ול-4"],
+                    socratic_hints=[
+                        SocraticHint(hint_order=i + 1, hint_text=text)
+                        for i, text in enumerate(hints or ["מה צריך לקרות לפני שמחברים?"])
+                    ],
+                )
+            ],
+        )
+    ]
+
+
+PASS1_SAYS_17_12 = json.dumps({"answers": [{"exercise_order": 1, "answer": "17/12", "steps": []}]})
+
+
+async def test_leaking_scaffold_step_rejected_without_the_model(sample_request):
+    """The model approved and its solve agreed. The step still states the
+    answer in another notation, so the unit is rejected."""
+    lessons = exercise_with_steps(steps=["חברו ותקבלו 1 5/12"])
+    agent = critic_with([PASS1_SAYS_17_12, CLEAN_REPORT])
+    state = await agent.run({"request": sample_request, "lessons": lessons})
+    report = state["critic_report"]
+    assert report.approved is False
+    assert [(i.exercise_order, i.issue_type) for i in report.issues] == [(1, "hallucinated_step")]
+    assert report.issues[0].detail == "שלב פיגום 1 חושף את התשובה: חברו ותקבלו 1 5/12"
+
+
+async def test_clean_steps_and_hints_add_nothing(sample_request):
+    agent = critic_with([PASS1_SAYS_17_12, CLEAN_REPORT])
+    state = await agent.run({"request": sample_request, "lessons": exercise_with_steps()})
+    assert state["critic_report"].issues == []
+    assert state["critic_report"].approved is True
+
+
+async def test_two_leaks_on_one_exercise_merge_into_one_issue(sample_request):
+    """A leaking hint and a leaking step on exercise 1: one issue carrying
+    both, so lesson design sees every reason once."""
+    lessons = exercise_with_steps(steps=["חברו ותקבלו 17/12"], hints=["התשובה היא 1 5/12"])
+    agent = critic_with([PASS1_SAYS_17_12, CLEAN_REPORT])
+    state = await agent.run({"request": sample_request, "lessons": lessons})
+    issues = state["critic_report"].issues
+    assert len(issues) == 1
+    assert "רמז 1" in issues[0].detail and "שלב פיגום 1" in issues[0].detail
+
+
+async def test_leak_not_duplicated_when_the_model_already_flagged_it(sample_request):
+    lessons = exercise_with_steps(hints=["התשובה היא 17/12"])
+    agent = critic_with([PASS1_SAYS_17_12, HALLUCINATED_REPORT])
+    state = await agent.run({"request": sample_request, "lessons": lessons})
+    issues = state["critic_report"].issues
+    assert [(i.issue_type, i.detail) for i in issues] == [("hallucinated_step", "שלב אלגברי שגוי")]
+
+
+async def test_leak_check_runs_in_open_ended_mode(sample_request):
+    request = sample_request.model_copy(update={"subject": "history"})
+    claims = json.dumps({"claims": []})
+    lessons = exercise_with_steps(
+        answer="ירושלים", prompt="מהי בירת ממלכת יהודה?", steps=["התשובה היא ירושלים"],
+    )
+    agent = critic_with([claims, CLEAN_REPORT])
+    state = await agent.run({"request": request, "lessons": lessons})
+    report = state["critic_report"]
+    assert report.approved is False
+    assert report.issues[0].issue_type == "hallucinated_step"
