@@ -23,6 +23,8 @@ from app.core.llm import embed, get_chat_model
 PRICES_PER_MTOK = {
     "claude-sonnet-4-6": (3.00, 15.00),
     "gpt-4o": (2.50, 10.00),
+    "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6.2-astra": (8.00, 40.00),
     "text-embedding-3-large": (0.13, 0.0),
 }
 

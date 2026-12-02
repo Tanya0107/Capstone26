@@ -1420,3 +1420,47 @@ account ran out of credits. The 11 lost cases were the open ended claim
 cases, so the sharper claim rule ran on 1 of its 12 and was reverted with
 the audit rather than shipped on no evidence. `--resume` now reruns errored
 cases rather than skipping them, which the first version got wrong.
+
+## Critic model successor, gpt-6.2-sol at medium effort (D28)
+
+OpenAI shuts gpt-4o down on 2027-01-14, so the critic needs a successor.
+The candidate was gpt-6.2-sol, which OpenAI positions as its everyday
+model, at $2 / $10 per million tokens. It is a reasoning model and rejects
+a reasoning effort of none, so `critic_reasoning_effort` was added to the
+settings and passed only to OpenAI roles. Empty sends nothing, which gpt-4o
+requires. The prompt, the guard and the leak check were unchanged, so the
+model and its effort are the only variables. Evidence:
+`evaluation/results/dev_runs/critic_stress_gpt62_sol.json` and its cases
+file. 87 cases, 0 errors, 639,571 input and 344,724 output tokens, $4.73
+estimated, against $2.09 for the gpt-4o run with the leak check.
+
+| Measure | gpt-4o plus leak check | gpt-6.2-sol, medium |
+| --- | --- | --- |
+| wrong_answer recall | 47 of 48 | 45 of 48, all 48 blocked |
+| hallucinated_step recall | 2 of 9 | 9 of 9 |
+| factual_error recall | 1 of 6 | 6 of 6 |
+| unsupported_claim recall | 2 of 6 | 5 of 6 |
+| ambiguous_prompt recall | 0 of 6 | 6 of 6 |
+| Controls approved | 8 of 12 | 0 of 12 |
+| Flags per control unit | 0.33 | 12.2 |
+| False positives per clean exercise | 0.005 | 1.90 |
+| Critic run, median and p95 | 5.6s and 8.0s | 51.8s and 282s |
+
+Recall answers Q18(a) outright, every planted invalid step and every
+ambiguous prompt. Precision does not survive it. Of the 698 uncontested
+flags, 178 are hard types (126 hallucinated_step, 51 factual_error, 1
+wrong_answer), and a hard flag rejects the unit, so every clean control
+failed. Read by hand, most are true in the abstract and wrong for the
+audience: a grade 5 rule "multiply numerator and denominator by the same
+number" flagged because zero gives 0/0, a pizza comparison flagged because
+the slices were not stated to be equal in area. Some are plain misreadings,
+such as the exaggerated pharaoh quote that students are asked to analyse
+flagged as a factual error. A few are arguable finds that gpt-4o missed,
+for example a history hint that dates the clay tablet to 1750 BCE, the
+date of Hammurabi's stele in the same exercise.
+
+As a drop-in replacement it would send every unit round the regeneration
+loop until the retry cap, with each critic call alone taking up to five
+minutes against the 900s NFR2b budget. It was not made the default.
+gpt-4o stays until a setting is measured that keeps the clean controls
+passing. The next run changes one variable, effort low.

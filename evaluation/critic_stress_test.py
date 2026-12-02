@@ -85,7 +85,12 @@ CONTROL = "control"
 
 # Approximate list prices per million tokens (input, output), the same
 # figures scripts/smoke_llm.py records. Cost is an estimate for R7.
-PRICES_PER_MTOK = {"gpt-4o": (2.50, 10.00)}
+# Reasoning tokens are billed as output and LangChain counts them there.
+PRICES_PER_MTOK = {
+    "gpt-4o": (2.50, 10.00),
+    "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6.2-astra": (8.00, 40.00),
+}
 
 CASE_TIMEOUT_S = 600.0
 
@@ -772,7 +777,8 @@ def replay_leak_check(records: list[dict], cases: dict[str, Case]) -> list[dict]
 
 
 def build_results(records: list[dict], seeds: dict[str, Seed], *, final: bool,
-                  model_name: str, cases_file: Path) -> dict:
+                  model_name: str, cases_file: Path,
+                  reasoning_effort: Optional[str] = None) -> dict:
     scored = score(records, {seed.id: seed.contested_list() for seed in seeds.values()})
     errors = [{"case_id": r["case_id"], "error": r["error"]} for r in records if r.get("error")]
     input_tokens = sum(r.get("usage", {}).get("input_tokens", 0) for r in records)
@@ -788,6 +794,8 @@ def build_results(records: list[dict], seeds: dict[str, Seed], *, final: bool,
         "status": "FINAL" if final else "DEV",
         "generated_at": datetime.now(timezone.utc).isoformat(),
         "critic_model": model_name,
+        # Figures from different efforts are different critics (D28)
+        "critic_reasoning_effort": reasoning_effort or None,
         "prices_per_mtok": PRICES_PER_MTOK.get(model_name),
         "usage": {
             "input_tokens": input_tokens,
@@ -909,7 +917,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         records = replay_leak_check(records, {case.case_id: case for case in selected})
         results_file = results_file.with_name(results_file.stem + "_plus_leak_check.json")
     results = build_results(records, seeds, final=args.final, model_name=model_name,
-                            cases_file=cases_file)
+                            cases_file=cases_file,
+                            reasoning_effort=settings.critic_reasoning_effort)
     if args.replay_leak_check:
         results["replayed_leak_check"] = (
             "Model output is the recorded run unchanged. The deterministic leak "

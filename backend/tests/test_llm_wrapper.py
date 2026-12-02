@@ -122,3 +122,41 @@ async def test_embed_respects_timeout(monkeypatch):
     monkeypatch.setattr(llm, "_embeddings_client", lambda: SlowClient())
     with pytest.raises(LLMTimeoutError):
         await llm.embed(["x"], timeout_s=0.05)
+
+
+def test_critic_gets_its_reasoning_effort_and_the_generator_none(monkeypatch):
+    """D28: a critic on an OpenAI reasoning model gets an explicit effort,
+    and the Anthropic roles are never handed the OpenAI setting."""
+    from app.config import Settings
+    from app.core import llm
+
+    monkeypatch.setattr(
+        llm, "get_settings",
+        lambda: Settings(critic_model="gpt-6.2-sol", critic_reasoning_effort="high"),
+    )
+    llm._build_chat.cache_clear()
+    try:
+        critic, _ = llm._build_chat("critic")
+        generator, _ = llm._build_chat("generator")
+        assert critic.reasoning_effort == "high"
+        assert getattr(generator, "reasoning_effort", None) is None
+    finally:
+        llm._build_chat.cache_clear()
+
+
+def test_empty_reasoning_effort_sends_none(monkeypatch):
+    """A model without reasoning settings, gpt-4o for example, must not be
+    sent the parameter at all, so an empty setting omits it."""
+    from app.config import Settings
+    from app.core import llm
+
+    monkeypatch.setattr(
+        llm, "get_settings",
+        lambda: Settings(critic_model="gpt-4o", critic_reasoning_effort=""),
+    )
+    llm._build_chat.cache_clear()
+    try:
+        critic, _ = llm._build_chat("critic")
+        assert critic.reasoning_effort is None
+    finally:
+        llm._build_chat.cache_clear()

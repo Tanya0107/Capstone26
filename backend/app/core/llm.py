@@ -2,8 +2,9 @@
 
 One thin seam over both vendors. Per docs/DECISIONS.md D1, the generator and
 tutor run on Anthropic (claude-sonnet-4-6) and the critic runs on OpenAI
-(gpt-4o) so verification is independent across model families. Embeddings use
-text-embedding-3-large (D2), which handles Hebrew content well.
+(gpt-4o, successor under evaluation in D28) so verification is independent
+across model families. Embeddings use text-embedding-3-large (D2), which
+handles Hebrew content well.
 
 The orchestrator passes timeout_s from the remaining NFR2 budget. Retries use
 exponential backoff with at most 2 retries. Unit tests wrap FakeChatModel,
@@ -167,6 +168,11 @@ ROLE_TO_SETTING = {
     "tutor_fallback": "tutor_fallback_model",
 }
 
+# Reasoning effort per role, for roles on OpenAI reasoning models (D28)
+ROLE_TO_REASONING_SETTING = {
+    "critic": "critic_reasoning_effort",
+}
+
 
 @lru_cache(maxsize=None)
 def _build_chat(role: str) -> tuple:
@@ -208,11 +214,17 @@ def _build_chat(role: str) -> tuple:
     else:
         from langchain_openai import ChatOpenAI
 
+        effort_setting = ROLE_TO_REASONING_SETTING.get(role)
+        effort = getattr(settings, effort_setting) if effort_setting else ""
+        # A reasoning model spends time before its first token, so the
+        # transport ceiling matches the Anthropic one. The per call
+        # timeout_s from the orchestrator remains the real budget control.
         chat = ChatOpenAI(
             model=model_name,
             api_key=settings.openai_api_key or "not-set",
             max_retries=0,
-            timeout=180,
+            timeout=300,
+            **({"reasoning_effort": effort} if effort else {}),
         )
         json_bind_kwargs = {"response_format": {"type": "json_object"}}
 
