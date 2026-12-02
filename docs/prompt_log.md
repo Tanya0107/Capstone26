@@ -1464,3 +1464,22 @@ loop until the retry cap, with each critic call alone taking up to five
 minutes against the 900s NFR2b budget. It was not made the default.
 gpt-4o stays until a setting is measured that keeps the clean controls
 passing. The next run changes one variable, effort low.
+
+### The same model at low effort
+
+`critic_stress_gpt62_sol_low.json`, one variable changed. 87 cases, 0
+errors, $3.66.
+
+| Measure | gpt-6.2-sol, medium | gpt-6.2-sol, low |
+| --- | --- | --- |
+| Step, claim, ambiguity recall | 9/9, 6/6, 5/6, 6/6 | 9/9, 6/6, 6/6, 6/6 |
+| wrong_answer recall, false positives | 45 of 48, 1 | 45 of 48, 4 |
+| Controls approved | 0 of 12 | 1 of 12 |
+| Flags per control unit | 12.2 | 11.1 |
+| Hard flags, uncontested | 178 | 173 |
+| Critic run, median and p95 | 51.8s and 282s | 36.9s and 200s |
+
+Lower effort cut a quarter of the cost and a third of the time and left
+precision where it was. The strictness is how the model reads the current
+prompt, not how long it thinks, so effort is not the lever. gpt-4o stays
+the default and the choice of the next lever is Q19.

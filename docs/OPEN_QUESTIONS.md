@@ -132,13 +132,30 @@ Still open, two parts.
 ambiguous prompts. A model judge did not work at gpt-4o. The remaining
 options are a judge that must quote a concrete wrong equation which is then
 checked by sympy, a stronger critic model (a change to D1), or reporting
-the limit in the book as it stands.
+the limit in the book as it stands. A stronger model was measured (D28): gpt-6.2-sol
+found 9 of 9 steps and 6 of 6 ambiguous prompts, but with so many false
+flags that it rejected nearly every clean unit, so it is tied to Q19.
 (b) The false versus unsupported labelling, where three of six false
 claims came back as unsupported. A sharper verdict rule in the claim pass
 was written and reverted unmeasured, because the OpenAI account ran out of
 credits after 1 of its 12 cases. Re-trying it alone costs about $0.60 with
 `--only factual_error,unsupported_claim,control --seeds
 dev_history_ancient_g6,dev_science_ecosystems_g5`.
+
+Q19 (found in the D28 model change, blocks the critic from 2027-01-14) -
+OpenAI shuts gpt-4o down on 2027-01-14, and the critic has no measured
+successor. gpt-6.2-sol finds nearly every planted flaw but rejects 11 or 12
+of 12 clean units at both efforts tried, and takes 37s to 52s per review at
+the median (D28). Options, cheapest first. (a) Calibrate the critic prompt
+for it: judge at the unit's grade level, raise a hard flag only for a flaw
+that would mislead a student, and leave pedantic gaps to soft types. About
+$4 per stress run, probably more than one run. (b) Keep the hard decision
+on the deterministic parts, the answer guard and the leak check, and let a
+gpt-6.2 critic raise soft flags only. Cheap to build and to measure by
+rescoring, but it gives up the recall gain on steps and claims. (c) Try
+gpt-6.2-astra, about $19 a run and likely slower. (d) Another non-Anthropic
+vendor, which keeps D1's independence but needs a new client path. Needs a
+decision on which to try, each run is paid.
 
 Q10, Q11 and Q12 are resolved, see docs/DECISIONS.md D13, D14 and D12.
 D13 (the NFR2 re-scope) was accepted on 2026-11-19. It still changes a
