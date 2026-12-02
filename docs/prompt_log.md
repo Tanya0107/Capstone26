@@ -1254,8 +1254,9 @@ waiting on a signal adjacent to the one that matters.
 Gates: `pytest` 268 passed with 5 skipped, the five Firestore tests, which
 skip locally without the emulator and run in CI. The 60 new harness tests
 use fakes only (R7). Acceptance run in
-`evaluation/results/dev_runs/critic_stress.json`, every case in
-`critic_stress_cases.jsonl` beside it. 87 cases, 0 errors, gpt-4o, 557,880
+`evaluation/results/dev_runs/critic_stress_baseline.json` (renamed from
+critic_stress.json in the Q18 follow up below, which also moved one plant,
+see D27), every case in `critic_stress_baseline_cases.jsonl` beside it. 87 cases, 0 errors, gpt-4o, 557,880
 input and 69,336 output tokens, about $2.09 at list price, median 5.5s per
 case.
 
@@ -1335,3 +1336,87 @@ Precision is high wherever it is defined, and the controls are spotless, so
 the critic is conservative, not noisy. What to do about the recall gaps is
 Q18. This run is the baseline for any change, and the same 87 cases can be
 rerun for a before and after.
+
+## Step 5.4 follow up, the Q18 critic fixes (2026-12-02)
+
+Gates: `pytest` 294 passed with 5 skipped, the Firestore tests that skip
+locally without the emulator. D27 records the decisions. Every figure is
+DEV (R1).
+
+### What was tried
+
+Two fixes for the gaps the stress run found. A deterministic check that a
+hint or scaffold step states the answer, and a prompt half: a new gpt-4o
+audit pass judging every step, hint and prompt one item at a time with a
+fixed verdict each, plus a sharper rule for when a claim is false rather
+than unsupported.
+
+### The leak check had to be narrowed before it could be used
+
+The tutor's leak guard, run unchanged over the 247 hints and steps in the
+committed units, flags 28. That bias is right for the tutor, where a false
+alarm costs one regenerated hint, and wrong for review, where it rejects a
+correct unit. Three narrowings brought it to 2: the value check only for
+bare number answers, no credit for values the prompt already contains, and
+quotations of 8 words rather than 5 that are not themselves in the prompt.
+The last one came from a gold unit hint, "if the cup is divided into 4
+equal parts, what does each part represent", which shares five words with
+its worked answer and reveals nothing.
+
+The 2 that remain are real. `math_fractions_g5` exercise 5 has a scaffold
+step that says check whether 15/12 reduces, and the iter3 unit's exercise 1
+says convert 17/12 to a mixed number, both the final answer in another
+notation, both in steps a student sees unscreened. The generator writes
+these, so in the pipeline this check will now send such units back.
+
+### The audit pass did not survive measurement
+
+| On the 76 paired cases | Baseline | With the audit |
+| --- | --- | --- |
+| Invalid steps, strict | 0 of 9 | 9 of 9 |
+| Their false positives | 0 | 16 |
+| Clean controls approved | 12 of 12 | 5 of 12 |
+| Wrong answer false positives | 2 | 7 |
+| Ambiguous prompts, strict | 0 of 6 | 0 of 6 |
+| Median critic run | 5.6s | 23.7s |
+
+The 9 of 9 flatters it. Several of those hits give a reason that is wrong or
+empty, and the false positives read the same way: a correct step marked
+invalid because it "does not specify the new numerators", a decimal to
+fraction step marked invalid because 1000ths "will not necessarily give the
+simplest form". The prompt forbade exactly that. It did not find a single
+ambiguous prompt, the one thing it was asked about for every exercise. The
+run also caught a pre-existing fragility: the critic's blind solve wrote a
+mixed number as `1; 5/12`, which the answer format reads as two answers,
+and then raised a wrong_answer whose own detail says the two are equal.
+
+It was reverted. Shipping it would send correct units round the
+regeneration loop at four times the latency. The run is kept as
+`critic_stress_audit_attempt.json`, because a measured negative result is
+evidence for the defense, not noise to delete.
+
+### What shipped, measured without paying again
+
+The leak check reads only the unit, so its effect on any recorded run can
+be computed exactly: `--rescore --replay-leak-check` applies it to each
+case's content, and a test holds the replay equal to the live critic.
+On the baseline:
+
+| Flaw type | Baseline | Plus leak check |
+| --- | --- | --- |
+| hallucinated_step | 0 of 9 | 2 of 9, precision 1.0 |
+| Controls with no false alarm | 12 of 12 | 12 of 12 |
+| Controls approved | 12 of 12 | 8 of 12 |
+
+The four rejected controls are the two leaking seeds, twice each, and both
+exercises are contested for that flag type with the reason recorded.
+Nothing else moved. The other 7 invalid steps, the ambiguous prompts and
+the false versus unsupported labelling stay open in Q18.
+
+### Cost, and why the claim rule is unmeasured
+
+The audit run cost $4.31 and stopped at 76 of 87 cases when the OpenAI
+account ran out of credits. The 11 lost cases were the open ended claim
+cases, so the sharper claim rule ran on 1 of its 12 and was reverted with
+the audit rather than shipped on no evidence. `--resume` now reruns errored
+cases rather than skipping them, which the first version got wrong.

@@ -107,31 +107,38 @@ repository at
 so the current working versions are at least recoverable.
 
 Q18 (found in Step 5.4, blocks nothing, affects FR3 and the defense) -
-The critic finds wrong answers and little else. The DEV stress run in
-evaluation/results/dev_runs/critic_stress.json caught 47 of 48 planted wrong
-answers, but 0 of 9 invalid solution steps, 0 of 6 ambiguous prompts under
-the strict definition, 1 of 6 false claims as factual_error and 2 of 6
-invented claims as unsupported_claim. The 9 missed steps include two hints
-that state the final answer outright, which critic.md itself names as a
-hallucinated_step. The tutor leak guard still screens authored hints before
-a student sees them, so this is not an R6 problem, but a teacher reviewing
-the unit sees a leaking hint that the critic approved. The pattern is
-consistent: the wrong answer result rests on the deterministic guard and the
-D14 confirmation, and the parts that rest on the pass 2 audit alone barely
-register.
+The critic finds wrong answers and little else. PARTLY RESOLVED, see
+docs/DECISIONS.md D27.
 
-The options are to report the run as it stands and state the limit in the
-book, to strengthen the critic, or both. Strengthening has a cheap half and
-a prompt half. The cheap half is deterministic: run the existing
-answer_leak.leaks_answer over every authored hint and scaffold step at
-review time and raise hallucinated_step on a hit, the same principle as the
-answer guard. The prompt half is a pass that audits each scaffold step and
-hint explicitly instead of leaving them inside a whole unit audit, plus a
-sharper rule for when a claim is false rather than unsupported, since three
-of the six false claims came back labelled unsupported. Either half is
-Phase 3 code, which R2 keeps out of a Phase 5 step without a decision. This
-run is the baseline, so a rerun after any change gives a before and after
-for the defense with the same 87 cases.
+The DEV stress run caught 47 of 48 planted wrong answers but 0 of 9 invalid
+steps, 0 of 6 ambiguous prompts under the strict definition, 1 of 6 false
+claims as factual_error and 2 of 6 invented claims as unsupported_claim.
+The wrong answer result rests on the deterministic guard and the D14
+confirmation, and whatever rests on the pass 2 audit alone barely registers.
+
+Done (D27). A deterministic leak check now runs over every hint and
+scaffold step at review time. Replayed on the baseline run it adds 2 of the
+9 step cases, the two that leak the answer, with no false positive, and it
+found that two of the DEV seed units already leak their answer in a
+scaffold step, which students would have seen unscreened.
+
+Tried and reverted (D27). A gpt-4o audit pass judging every step, hint and
+prompt one at a time reached 9 of 9 on steps but raised 16 false positives
+(precision 0.36), rejected 7 of 12 clean controls, still found 0 of 6
+ambiguous prompts, and made each critic run about 4 times slower.
+
+Still open, two parts.
+(a) Invalid steps that do not leak the answer, 7 of the 9 planted, and
+ambiguous prompts. A model judge did not work at gpt-4o. The remaining
+options are a judge that must quote a concrete wrong equation which is then
+checked by sympy, a stronger critic model (a change to D1), or reporting
+the limit in the book as it stands.
+(b) The false versus unsupported labelling, where three of six false
+claims came back as unsupported. A sharper verdict rule in the claim pass
+was written and reverted unmeasured, because the OpenAI account ran out of
+credits after 1 of its 12 cases. Re-trying it alone costs about $0.60 with
+`--only factual_error,unsupported_claim,control --seeds
+dev_history_ancient_g6,dev_science_ecosystems_g5`.
 
 Q10, Q11 and Q12 are resolved, see docs/DECISIONS.md D13, D14 and D12.
 D13 (the NFR2 re-scope) was accepted on 2026-11-19. It still changes a
