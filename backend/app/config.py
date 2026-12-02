@@ -16,7 +16,13 @@ class Settings(BaseSettings):
     anthropic_workspace_id: str = ""
     openai_api_key: str = ""
     generator_model: str = "claude-sonnet-4-6"
+    # OpenAI retires gpt-4o on 2027-01-14. The successor is chosen by the
+    # critic stress test (D28), and gpt-6.2-sol at medium effort rejected
+    # every clean control unit, so gpt-4o stays until a setting is measured.
     critic_model: str = "gpt-4o"
+    # Only for OpenAI reasoning models, which reject "none" (gpt-6.2 takes
+    # low to max). Empty sends no setting, which gpt-4o requires.
+    critic_reasoning_effort: str = ""
     tutor_model: str = "claude-sonnet-4-6"
     tutor_fallback_model: str = "claude-haiku-4-5"
     embedding_model: str = "text-embedding-3-large"

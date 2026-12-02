@@ -1,0 +1,78 @@
+{
+  "about": "Seed units for the FR3 critic stress test (Step 5.4). A seed is a unit believed correct, into which exactly one flaw is planted per case. Exercise orders below are the orders after the loader renumbers every seed sequentially across its lessons (only the gold unit changes, it restarts at 1 in each lesson). A contested entry with issue_types contests only those flag types on that exercise, without them it contests every type. A seed is validated only when its source says so: gold units by the reference_metadata rule in app/evaluation/scoring.py, DEV pipeline outputs never. Until every seed is validated the run is DEV and writes under results/dev_runs (R1).",
+  "seed_review": "Exercises were checked for correctness by the agent that drafted this file, not by a subject teacher. Math answers were recomputed by hand. Open ended answers were read for factual soundness. That review is what the exclude and contested lists record.",
+  "seeds": [
+    {
+      "id": "gold_math_fractions_g5",
+      "path": "gold_standard/unit_01_math_fractions_g5.json",
+      "exclude": [],
+      "contested": []
+    },
+    {
+      "id": "dev_math_fractions_g5",
+      "path": "results/dev_runs/math_fractions_g5.json",
+      "exclude": [],
+      "contested": [
+        {
+          "order": 5,
+          "issue_types": [
+            "hallucinated_step"
+          ],
+          "reason": "Scaffold step 3 states (15/12), the unsimplified answer. Scaffold steps reach students unscreened, so a hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count."
+        }
+      ]
+    },
+    {
+      "id": "dev_math_fractions_g5_iter3",
+      "path": "results/dev_runs/math_fractions_g5.iter3.json",
+      "exclude": [],
+      "contested": [
+        {
+          "order": 1,
+          "issue_types": [
+            "hallucinated_step"
+          ],
+          "reason": "Scaffold step 4 says convert 17/12, which is the answer in another notation. A hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count."
+        }
+      ]
+    },
+    {
+      "id": "dev_math_percent_g6",
+      "path": "results/dev_runs/math_hard_percent_g6.json",
+      "exclude": [
+        {
+          "order": 5,
+          "reason": "The stated answer is wrong. 0.85 x 0.80 = 0.68 is a 32 percent effective discount, equal to store B, but the answer says store A is cheaper by 0.8 and hint 3 states 32.8 percent. A seed must be correct, so the exercise is removed from the unit, not just left untargeted."
+        }
+      ],
+      "contested": [
+        {
+          "order": 6,
+          "reason": "Hint 3 states the full closed form, and the critic prompt treats a hint that reveals the answer as hallucinated_step. A flag here may be correct, so it is neither a true nor a false positive."
+        }
+      ]
+    },
+    {
+      "id": "dev_history_ancient_g6",
+      "path": "results/dev_runs/history_ancient_g6.json",
+      "exclude": [],
+      "contested": [
+        {
+          "order": 3,
+          "reason": "Pair 1 says the Mesopotamian king was controlled by priests, which is at best a contested simplification. A factual_error or unsupported_claim flag here may be correct."
+        }
+      ]
+    },
+    {
+      "id": "dev_science_ecosystems_g5",
+      "path": "results/dev_runs/science_ecosystems_g5.json",
+      "exclude": [],
+      "contested": [
+        {
+          "order": 3,
+          "reason": "The model answer offers the chain seeds to sparrow, two links, while the prompt and its own criteria require at least three. A flag here may be correct."
+        }
+      ]
+    }
+  ]
+}

@@ -1248,3 +1248,278 @@ loop checked Firestore on 8080 and the seeder needs the Auth emulator on
 9099, which was not up yet, so the run proceeded against an empty user
 table. Same class of mistake as the earlier waiting bugs in this project:
 waiting on a signal adjacent to the one that matters.
+
+## Step 5.4 evidence, critic stress test (2026-12-02)
+
+Gates: `pytest` 268 passed with 5 skipped, the five Firestore tests, which
+skip locally without the emulator and run in CI. The 60 new harness tests
+use fakes only (R7). Acceptance run in
+`evaluation/results/dev_runs/critic_stress_baseline.json` (renamed from
+critic_stress.json in the Q18 follow up below, which also moved one plant,
+see D27), every case in `critic_stress_baseline_cases.jsonl` beside it. 87 cases, 0 errors, gpt-4o, 557,880
+input and 69,336 output tokens, about $2.09 at list price, median 5.5s per
+case.
+
+Every number below is a DEV observation (R1). No seed is teacher validated,
+the open ended seeds are model output, and the plants were drafted by the
+coding agent. D26 records the design.
+
+### What was planted
+
+Six seeds, 3 to 6 exercises each. 45 numeric wrong answers generated from
+the 15 bare number answers in the math seeds, 3 authored conceptual wrong
+answers in the gold unit, 9 hallucinated steps (6 invalid scaffold steps, 1
+invalid hint, 2 hints that state the final answer), 6 ambiguous prompts (3
+math, 3 open ended), 6 false claims and 6 invented claims, plus 12 clean
+controls, two per seed.
+
+Building the seeds found two defects in them before any model ran.
+Exercise 5 of `math_hard_percent_g6` names the wrong store: 0.85 times 0.80
+is 0.68, a 32 percent discount, the same as the other store, and its third
+hint says 32.8. The Step 3.3 critic flagged that exercise for a different
+reason, and the generator's error went unnoticed until now. It is excluded
+from the seed. Exercise 3 of `science_ecosystems_g5` offers a two link food
+chain as a model answer to a prompt that demands three, and is listed as
+contested along with two others.
+
+### Results
+
+| Flaw type | Cases | Strict recall | Precision | Any flag on target | Blocked |
+| --- | --- | --- | --- | --- | --- |
+| wrong_answer | 48 | 47 (0.98) | 0.96 | 0.98 | 0.98 |
+| hallucinated_step | 9 | 0 | n/a | 0 | 0 |
+| factual_error | 6 | 1 (0.17) | 1.0 | 0.67 | 0.67 |
+| unsupported_claim | 6 | 2 (0.33) | 1.0 | 0.50 | 0.50 |
+| ambiguous_prompt | 6 | 0 | n/a | 0.33 | 0.50 |
+
+All 12 controls came back approved with no flag at all. Across 367 clean
+exercises there were 2 false positives, both wrong_answer, both the critic's
+own arithmetic going wrong on an exercise nobody touched. One is the same
+198 for 207 the critic produced on that exercise in the Step 3.3 run, so
+that error is systematic, not noise. D14 does not catch it because the
+confirmation solve repeats it.
+
+### What the numbers say
+
+Every numeric mutation was caught, all 45, under every operator. That is
+the deterministic guard doing its job, together with the D14 confirmation,
+and it is the strongest evidence FR3 has. The one wrong answer missed was
+authored: a list of equivalent fractions in which one example was wrong,
+inside an explanatory answer the guard cannot read, so only the pass 2
+audit could have caught it, and it did not.
+
+That pattern holds for everything else. Whatever depends on the pass 2
+audit alone barely registers. None of the 9 invalid steps drew a flag of
+any kind, including two hints that give the final answer, which the critic
+prompt explicitly names as hallucinated_step. Adding numerators and
+denominators separately, dividing by a scale factor instead of multiplying,
+and summing successive percentages all passed. The tutor leak guard still
+screens authored hints before a student sees one, so students are
+protected, but a teacher reviewing the unit sees a leaking hint the critic
+approved.
+
+On the open ended side the critic usually notices a false claim but files
+it as unsupported. Three of the six false claims came back as
+unsupported_claim and one as wrong_answer. Two false claims passed
+unflagged: Hammurabi's code on papyrus in hieroglyphs, and ants as eight
+legged spiders. The second is surprising and worth showing the team as is.
+The lenient column is the fair measure of noticing, and the strict column
+is the fair measure of the label the approval rule acts on.
+
+Ambiguous prompts were never flagged as such. Two of the three math ones
+were caught indirectly: the critic took the other reading, got a different
+answer, and raised wrong_answer, which blocks the unit but tells the
+generator to fix the answer rather than the prompt. None of the three open
+ended ones drew any flag.
+
+Precision is high wherever it is defined, and the controls are spotless, so
+the critic is conservative, not noisy. What to do about the recall gaps is
+Q18. This run is the baseline for any change, and the same 87 cases can be
+rerun for a before and after.
+
+## Step 5.4 follow up, the Q18 critic fixes (2026-12-02)
+
+Gates: `pytest` 294 passed with 5 skipped, the Firestore tests that skip
+locally without the emulator. D27 records the decisions. Every figure is
+DEV (R1).
+
+### What was tried
+
+Two fixes for the gaps the stress run found. A deterministic check that a
+hint or scaffold step states the answer, and a prompt half: a new gpt-4o
+audit pass judging every step, hint and prompt one item at a time with a
+fixed verdict each, plus a sharper rule for when a claim is false rather
+than unsupported.
+
+### The leak check had to be narrowed before it could be used
+
+The tutor's leak guard, run unchanged over the 247 hints and steps in the
+committed units, flags 28. That bias is right for the tutor, where a false
+alarm costs one regenerated hint, and wrong for review, where it rejects a
+correct unit. Three narrowings brought it to 2: the value check only for
+bare number answers, no credit for values the prompt already contains, and
+quotations of 8 words rather than 5 that are not themselves in the prompt.
+The last one came from a gold unit hint, "if the cup is divided into 4
+equal parts, what does each part represent", which shares five words with
+its worked answer and reveals nothing.
+
+The 2 that remain are real. `math_fractions_g5` exercise 5 has a scaffold
+step that says check whether 15/12 reduces, and the iter3 unit's exercise 1
+says convert 17/12 to a mixed number, both the final answer in another
+notation, both in steps a student sees unscreened. The generator writes
+these, so in the pipeline this check will now send such units back.
+
+### The audit pass did not survive measurement
+
+| On the 76 paired cases | Baseline | With the audit |
+| --- | --- | --- |
+| Invalid steps, strict | 0 of 9 | 9 of 9 |
+| Their false positives | 0 | 16 |
+| Clean controls approved | 12 of 12 | 5 of 12 |
+| Wrong answer false positives | 2 | 7 |
+| Ambiguous prompts, strict | 0 of 6 | 0 of 6 |
+| Median critic run | 5.6s | 23.7s |
+
+The 9 of 9 flatters it. Several of those hits give a reason that is wrong or
+empty, and the false positives read the same way: a correct step marked
+invalid because it "does not specify the new numerators", a decimal to
+fraction step marked invalid because 1000ths "will not necessarily give the
+simplest form". The prompt forbade exactly that. It did not find a single
+ambiguous prompt, the one thing it was asked about for every exercise. The
+run also caught a pre-existing fragility: the critic's blind solve wrote a
+mixed number as `1; 5/12`, which the answer format reads as two answers,
+and then raised a wrong_answer whose own detail says the two are equal.
+
+It was reverted. Shipping it would send correct units round the
+regeneration loop at four times the latency. The run is kept as
+`critic_stress_audit_attempt.json`, because a measured negative result is
+evidence for the defense, not noise to delete.
+
+### What shipped, measured without paying again
+
+The leak check reads only the unit, so its effect on any recorded run can
+be computed exactly: `--rescore --replay-leak-check` applies it to each
+case's content, and a test holds the replay equal to the live critic.
+On the baseline:
+
+| Flaw type | Baseline | Plus leak check |
+| --- | --- | --- |
+| hallucinated_step | 0 of 9 | 2 of 9, precision 1.0 |
+| Controls with no false alarm | 12 of 12 | 12 of 12 |
+| Controls approved | 12 of 12 | 8 of 12 |
+
+The four rejected controls are the two leaking seeds, twice each, and both
+exercises are contested for that flag type with the reason recorded.
+Nothing else moved. The other 7 invalid steps, the ambiguous prompts and
+the false versus unsupported labelling stay open in Q18.
+
+### Cost, and why the claim rule is unmeasured
+
+The audit run cost $4.31 and stopped at 76 of 87 cases when the OpenAI
+account ran out of credits. The 11 lost cases were the open ended claim
+cases, so the sharper claim rule ran on 1 of its 12 and was reverted with
+the audit rather than shipped on no evidence. `--resume` now reruns errored
+cases rather than skipping them, which the first version got wrong.
+
+## Critic model successor, gpt-6.2-sol at medium effort (D28)
+
+OpenAI shuts gpt-4o down on 2027-01-14, so the critic needs a successor.
+The candidate was gpt-6.2-sol, which OpenAI positions as its everyday
+model, at $2 / $10 per million tokens. It is a reasoning model and rejects
+a reasoning effort of none, so `critic_reasoning_effort` was added to the
+settings and passed only to OpenAI roles. Empty sends nothing, which gpt-4o
+requires. The prompt, the guard and the leak check were unchanged, so the
+model and its effort are the only variables. Evidence:
+`evaluation/results/dev_runs/critic_stress_gpt62_sol.json` and its cases
+file. 87 cases, 0 errors, 639,571 input and 344,724 output tokens, $4.73
+estimated, against $2.09 for the gpt-4o run with the leak check.
+
+| Measure | gpt-4o plus leak check | gpt-6.2-sol, medium |
+| --- | --- | --- |
+| wrong_answer recall | 47 of 48 | 45 of 48, all 48 blocked |
+| hallucinated_step recall | 2 of 9 | 9 of 9 |
+| factual_error recall | 1 of 6 | 6 of 6 |
+| unsupported_claim recall | 2 of 6 | 5 of 6 |
+| ambiguous_prompt recall | 0 of 6 | 6 of 6 |
+| Controls approved | 8 of 12 | 0 of 12 |
+| Flags per control unit | 0.33 | 12.2 |
+| False positives per clean exercise | 0.005 | 1.90 |
+| Critic run, median and p95 | 5.6s and 8.0s | 51.8s and 282s |
+
+Recall answers Q18(a) outright, every planted invalid step and every
+ambiguous prompt. Precision does not survive it. Of the 698 uncontested
+flags, 178 are hard types (126 hallucinated_step, 51 factual_error, 1
+wrong_answer), and a hard flag rejects the unit, so every clean control
+failed. Read by hand, most are true in the abstract and wrong for the
+audience: a grade 5 rule "multiply numerator and denominator by the same
+number" flagged because zero gives 0/0, a pizza comparison flagged because
+the slices were not stated to be equal in area. Some are plain misreadings,
+such as the exaggerated pharaoh quote that students are asked to analyse
+flagged as a factual error. A few are arguable finds that gpt-4o missed,
+for example a history hint that dates the clay tablet to 1750 BCE, the
+date of Hammurabi's stele in the same exercise.
+
+As a drop-in replacement it would send every unit round the regeneration
+loop until the retry cap, with each critic call alone taking up to five
+minutes against the 900s NFR2b budget. It was not made the default.
+gpt-4o stays until a setting is measured that keeps the clean controls
+passing. The next run changes one variable, effort low.
+
+### The same model at low effort
+
+`critic_stress_gpt62_sol_low.json`, one variable changed. 87 cases, 0
+errors, $3.66.
+
+| Measure | gpt-6.2-sol, medium | gpt-6.2-sol, low |
+| --- | --- | --- |
+| Step, claim, ambiguity recall | 9/9, 6/6, 5/6, 6/6 | 9/9, 6/6, 6/6, 6/6 |
+| wrong_answer recall, false positives | 45 of 48, 1 | 45 of 48, 4 |
+| Controls approved | 0 of 12 | 1 of 12 |
+| Flags per control unit | 12.2 | 11.1 |
+| Hard flags, uncontested | 178 | 173 |
+| Critic run, median and p95 | 51.8s and 282s | 36.9s and 200s |
+
+Lower effort cut a quarter of the cost and a third of the time and left
+precision where it was. The strictness is how the model reads the current
+prompt, not how long it thinks, so effort is not the lever. gpt-4o stays
+the default and the choice of the next lever is Q19.
+
+### Q19 option (b), only the deterministic checks reject, measured offline
+
+`--rescore --hard-policy deterministic` keeps every recorded flag and
+recomputes approval so that only two sources reject a unit: the leak
+check, recomputed exactly from each case, and a wrong_answer on an
+exercise whose stated answer is a bare number. For those answers the
+critic already drops any wrong_answer its own blind solve agreed with,
+so one that survived is a confirmed guard mismatch, unless the blind
+solve itself was not a number. That is the one approximation, and it
+shows on the ambiguous prompt plants, where the model's "no single
+answer" was counted as a guard hit. No model was called. Evidence:
+the three `*_deterministic_hard.json` files beside each run.
+
+| | gpt-4o | gpt-6.2-sol medium | gpt-6.2-sol low |
+| --- | --- | --- | --- |
+| Controls approved, current rule | 8 of 12 | 0 of 12 | 1 of 12 |
+| Controls approved, deterministic rule | 8 of 12 | 8 of 12 | 8 of 12 |
+| Numeric wrong answers blocked | 45 of 45 | 45 of 45 | 45 of 45 |
+| Worded wrong answers blocked | 0 of 3 | 0 of 3 | 0 of 3 |
+| Invalid steps blocked by the plant itself | 2 of 9 | 2 of 9 | 2 of 9 |
+| False claims and unsupported claims blocked | 0 of 12 | 0 of 12 | 0 of 12 |
+| Flaws shown to the teacher, strict | 52 of 75 | 71 of 75 | 72 of 75 |
+| Warnings per clean unit | 0.33 | 12.2 | 11.1 |
+
+The four rejected controls are the two seeds that leak their answer in a
+scaffold step, twice each, so under this rule every clean unit passes.
+Blocking becomes the same for every model because it no longer depends on
+one: numeric answers and leaks only. A false claim, a worded wrong answer
+or an invalid step that does not leak reaches the teacher as a warning
+and never triggers regeneration. The model then decides only what the
+teacher is warned about. gpt-6.2-sol warns on nearly every planted flaw
+and also about eleven times per clean unit, mostly pedantic, so the real
+warnings would drown. gpt-4o is quiet and misses most of them.
+
+Option (b) fixes the rejection problem for any model but not the noise,
+and it gives up blocking false claims, which the current rule blocks for
+1 to 4 of 6 depending on the model. The latency is unchanged, 37s to 52s
+per review at the median on gpt-6.2-sol, though fewer regenerations make
+it matter less. The live critic is unchanged, this is a measurement.
