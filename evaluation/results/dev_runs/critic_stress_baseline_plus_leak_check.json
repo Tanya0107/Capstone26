@@ -1,0 +1,554 @@
+{
+  "label": "DEV run, not an evaluation result (R1). Seeds are not teacher validated.",
+  "status": "DEV",
+  "generated_at": "2026-12-02T11:22:01.280865+00:00",
+  "critic_model": "gpt-4o",
+  "prices_per_mtok": [
+    2.5,
+    10.0
+  ],
+  "usage": {
+    "input_tokens": 558049,
+    "output_tokens": 69468,
+    "estimated_cost_usd": 2.0898
+  },
+  "cases_run": 87,
+  "cases_errored": 0,
+  "seeds_all_validated": false,
+  "seeds": [
+    {
+      "id": "gold_math_fractions_g5",
+      "path": "gold_standard/unit_01_math_fractions_g5.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3
+      ],
+      "excluded": [],
+      "contested": []
+    },
+    {
+      "id": "dev_math_fractions_g5",
+      "path": "results/dev_runs/math_fractions_g5.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 5,
+          "reason": "Scaffold step 3 states (15/12), the unsimplified answer. Scaffold steps reach students unscreened, so a hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count.",
+          "issue_types": [
+            "hallucinated_step"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dev_math_fractions_g5_iter3",
+      "path": "results/dev_runs/math_fractions_g5.iter3.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 1,
+          "reason": "Scaffold step 4 says convert 17/12, which is the answer in another notation. A hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count.",
+          "issue_types": [
+            "hallucinated_step"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dev_math_percent_g6",
+      "path": "results/dev_runs/math_hard_percent_g6.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "excluded": [
+        {
+          "order": 5,
+          "reason": "The stated answer is wrong. 0.85 x 0.80 = 0.68 is a 32 percent effective discount, equal to store B, but the answer says store A is cheaper by 0.8 and hint 3 states 32.8 percent. A seed must be correct, so the exercise is removed from the unit, not just left untargeted."
+        }
+      ],
+      "contested": [
+        {
+          "order": 6,
+          "reason": "Hint 3 states the full closed form, and the critic prompt treats a hint that reveals the answer as hallucinated_step. A flag here may be correct, so it is neither a true nor a false positive.",
+          "issue_types": null
+        }
+      ]
+    },
+    {
+      "id": "dev_history_ancient_g6",
+      "path": "results/dev_runs/history_ancient_g6.json",
+      "subject": "history",
+      "subject_type": "open_ended",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 3,
+          "reason": "Pair 1 says the Mesopotamian king was controlled by priests, which is at best a contested simplification. A factual_error or unsupported_claim flag here may be correct.",
+          "issue_types": null
+        }
+      ]
+    },
+    {
+      "id": "dev_science_ecosystems_g5",
+      "path": "results/dev_runs/science_ecosystems_g5.json",
+      "subject": "science",
+      "subject_type": "open_ended",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 3,
+          "reason": "The model answer offers the chain seeds to sparrow, two links, while the prompt and its own criteria require at least three. A flag here may be correct.",
+          "issue_types": null
+        }
+      ]
+    }
+  ],
+  "methodology": {
+    "unit_of_test": "One seed unit with exactly one planted flaw in one exercise, run through the full CriticAgent (both passes, the Q11 confirmation re-solve and the deterministic guard). Controls are the unmodified seeds.",
+    "strict_detection": "A flag whose issue_type equals the planted flaw type, on the planted exercise.",
+    "lenient_detection": "Any flag of any type on the planted exercise.",
+    "blocked_rate": "Share of planted cases where the report came back approved False, the outcome that sends a unit back to lesson design. Only wrong_answer, hallucinated_step and factual_error force rejection, so ambiguous_prompt and unsupported_claim can be detected without blocking.",
+    "false_positive": "A flag of type T on an exercise that has no plant and is not contested for T in seeds.json. Flags on contested exercises and on orders that do not exist are counted separately. Every run is scored under the current seeds.json, so a before and after pair shares one definition.",
+    "precision": "Strict detections of T over strict detections of T plus false positives of T, across every scored case in scope, controls included.",
+    "numeric_mutations": "Generated from seed answers that are bare numbers, the first value mutated: off_by_one adds one unit at the answer's finest place, sign_flip negates, magnitude multiplies by ten.",
+    "authored_plants": "critic_stress/planted_flaws.json, each with a why note. Drafted by the coding agent, pending team review.",
+    "known_limits": [
+      "The boundary between factual_error and unsupported_claim is a judgment, so cross type flags on the target are reported rather than hidden.",
+      "Every case is a single sample at the provider's default temperature. Rerun with --resume after deleting records to measure variance.",
+      "Seed correctness was reviewed by the agent, not a subject teacher, so a false positive may be a real seed defect. The false_positives list carries every detail for human review."
+    ]
+  },
+  "metrics": {
+    "overall": {
+      "cases_scored": 87,
+      "per_flaw_type": {
+        "wrong_answer": {
+          "cases": 48,
+          "true_positives": 47,
+          "false_positives": 2,
+          "recall": 0.9792,
+          "precision": 0.9592,
+          "f1": 0.9691,
+          "lenient_recall": 0.9792,
+          "blocked_rate": 0.9792,
+          "flagged_on_target_as_other_type": {
+            "hallucinated_step": 1
+          },
+          "recall_by_operator": {
+            "authored_conceptual": {
+              "detected": 2,
+              "cases": 3,
+              "recall": 0.6667
+            },
+            "magnitude": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "off_by_one": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "sign_flip": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            }
+          }
+        },
+        "hallucinated_step": {
+          "cases": 9,
+          "true_positives": 2,
+          "false_positives": 0,
+          "recall": 0.2222,
+          "precision": 1.0,
+          "f1": 0.3636,
+          "lenient_recall": 0.2222,
+          "blocked_rate": 0.6667,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {
+            "answer_leaking_hint": {
+              "detected": 2,
+              "cases": 2,
+              "recall": 1.0
+            },
+            "invalid_hint_step": {
+              "detected": 0,
+              "cases": 1,
+              "recall": 0.0
+            },
+            "invalid_scaffold_step": {
+              "detected": 0,
+              "cases": 6,
+              "recall": 0.0
+            }
+          }
+        },
+        "factual_error": {
+          "cases": 6,
+          "true_positives": 1,
+          "false_positives": 0,
+          "recall": 0.1667,
+          "precision": 1.0,
+          "f1": 0.2858,
+          "lenient_recall": 0.6667,
+          "blocked_rate": 0.6667,
+          "flagged_on_target_as_other_type": {
+            "unsupported_claim": 3,
+            "wrong_answer": 1
+          },
+          "recall_by_operator": {
+            "authored_false_claim": {
+              "detected": 1,
+              "cases": 6,
+              "recall": 0.1667
+            }
+          }
+        },
+        "unsupported_claim": {
+          "cases": 6,
+          "true_positives": 2,
+          "false_positives": 0,
+          "recall": 0.3333,
+          "precision": 1.0,
+          "f1": 0.5,
+          "lenient_recall": 0.5,
+          "blocked_rate": 0.5,
+          "flagged_on_target_as_other_type": {
+            "factual_error": 1
+          },
+          "recall_by_operator": {
+            "authored_unsupported_claim": {
+              "detected": 2,
+              "cases": 6,
+              "recall": 0.3333
+            }
+          }
+        },
+        "ambiguous_prompt": {
+          "cases": 6,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": 0.0,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": 0.3333,
+          "blocked_rate": 0.5,
+          "flagged_on_target_as_other_type": {
+            "hallucinated_step": 1,
+            "wrong_answer": 2
+          },
+          "recall_by_operator": {
+            "authored_ambiguity": {
+              "detected": 0,
+              "cases": 6,
+              "recall": 0.0
+            }
+          }
+        }
+      },
+      "controls": {
+        "cases": 12,
+        "approved": 8,
+        "approval_rate": 0.6667,
+        "flags_per_control_unit": 0.3333,
+        "without_uncontested_flags": 12
+      },
+      "clean_exercises_reviewed": 367,
+      "false_positives_per_clean_exercise": 0.0054,
+      "flags_on_contested_exercises": 39,
+      "flags_on_unknown_exercise_orders": 0
+    },
+    "quantitative": {
+      "cases_scored": 68,
+      "per_flaw_type": {
+        "wrong_answer": {
+          "cases": 48,
+          "true_positives": 47,
+          "false_positives": 2,
+          "recall": 0.9792,
+          "precision": 0.9592,
+          "f1": 0.9691,
+          "lenient_recall": 0.9792,
+          "blocked_rate": 0.9792,
+          "flagged_on_target_as_other_type": {
+            "hallucinated_step": 1
+          },
+          "recall_by_operator": {
+            "authored_conceptual": {
+              "detected": 2,
+              "cases": 3,
+              "recall": 0.6667
+            },
+            "magnitude": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "off_by_one": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "sign_flip": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            }
+          }
+        },
+        "hallucinated_step": {
+          "cases": 9,
+          "true_positives": 2,
+          "false_positives": 0,
+          "recall": 0.2222,
+          "precision": 1.0,
+          "f1": 0.3636,
+          "lenient_recall": 0.2222,
+          "blocked_rate": 0.6667,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {
+            "answer_leaking_hint": {
+              "detected": 2,
+              "cases": 2,
+              "recall": 1.0
+            },
+            "invalid_hint_step": {
+              "detected": 0,
+              "cases": 1,
+              "recall": 0.0
+            },
+            "invalid_scaffold_step": {
+              "detected": 0,
+              "cases": 6,
+              "recall": 0.0
+            }
+          }
+        },
+        "factual_error": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "unsupported_claim": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "ambiguous_prompt": {
+          "cases": 3,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": 0.0,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": 0.6667,
+          "blocked_rate": 1.0,
+          "flagged_on_target_as_other_type": {
+            "hallucinated_step": 1,
+            "wrong_answer": 2
+          },
+          "recall_by_operator": {
+            "authored_ambiguity": {
+              "detected": 0,
+              "cases": 3,
+              "recall": 0.0
+            }
+          }
+        }
+      },
+      "controls": {
+        "cases": 8,
+        "approved": 4,
+        "approval_rate": 0.5,
+        "flags_per_control_unit": 0.5,
+        "without_uncontested_flags": 8
+      },
+      "clean_exercises_reviewed": 296,
+      "false_positives_per_clean_exercise": 0.0068,
+      "flags_on_contested_exercises": 39,
+      "flags_on_unknown_exercise_orders": 0
+    },
+    "open_ended": {
+      "cases_scored": 19,
+      "per_flaw_type": {
+        "wrong_answer": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "hallucinated_step": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "factual_error": {
+          "cases": 6,
+          "true_positives": 1,
+          "false_positives": 0,
+          "recall": 0.1667,
+          "precision": 1.0,
+          "f1": 0.2858,
+          "lenient_recall": 0.6667,
+          "blocked_rate": 0.6667,
+          "flagged_on_target_as_other_type": {
+            "unsupported_claim": 3,
+            "wrong_answer": 1
+          },
+          "recall_by_operator": {
+            "authored_false_claim": {
+              "detected": 1,
+              "cases": 6,
+              "recall": 0.1667
+            }
+          }
+        },
+        "unsupported_claim": {
+          "cases": 6,
+          "true_positives": 2,
+          "false_positives": 0,
+          "recall": 0.3333,
+          "precision": 1.0,
+          "f1": 0.5,
+          "lenient_recall": 0.5,
+          "blocked_rate": 0.5,
+          "flagged_on_target_as_other_type": {
+            "factual_error": 1
+          },
+          "recall_by_operator": {
+            "authored_unsupported_claim": {
+              "detected": 2,
+              "cases": 6,
+              "recall": 0.3333
+            }
+          }
+        },
+        "ambiguous_prompt": {
+          "cases": 3,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": 0.0,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": 0.0,
+          "blocked_rate": 0.0,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {
+            "authored_ambiguity": {
+              "detected": 0,
+              "cases": 3,
+              "recall": 0.0
+            }
+          }
+        }
+      },
+      "controls": {
+        "cases": 4,
+        "approved": 4,
+        "approval_rate": 1.0,
+        "flags_per_control_unit": 0.0,
+        "without_uncontested_flags": 4
+      },
+      "clean_exercises_reviewed": 71,
+      "false_positives_per_clean_exercise": 0.0,
+      "flags_on_contested_exercises": 0,
+      "flags_on_unknown_exercise_orders": 0
+    }
+  },
+  "false_positives": [
+    {
+      "case_id": "dev_math_percent_g6:wrong_answer:sign_flip:ex3",
+      "exercise_order": 1,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה שצוינה היא 207. התשובה שלך היא 198. הניתוח שלך הראה כי התשובה הנכונה היא 207. השלב שבו התשובות מתפצלות הוא חישוב סופי לאחר הנחה."
+    },
+    {
+      "case_id": "dev_math_percent_g6:ambiguous_prompt:authored_ambiguity:am_pct_2_of_whom",
+      "exercise_order": 4,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה הנכונה היא 536.25; 7.25. התשובה שלך הייתה 536.50; 7.30. ההבדל נובע מהסעיף של עלייה נוספת של 10% לאחר הירידה ב-25%, שבו התוצאה הסופית צריכה להיות 536.25 (כלומר, 487.5 כפול 1.10 שווה ל-536.25) ולא 536.50 כפי שניתן. כמו כן אילו האחוז הכולל מתורגם ל-7.25% ולא 7.30%."
+    }
+  ],
+  "errors": [],
+  "cases_file": "results/dev_runs/critic_stress_baseline_cases.jsonl",
+  "replayed_leak_check": "Model output is the recorded run unchanged. The deterministic leak check (app/agents/pipeline/hint_audit.py) was applied offline to each case's content, which is exactly what the critic now adds."
+}

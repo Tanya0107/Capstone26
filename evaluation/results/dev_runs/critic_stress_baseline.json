@@ -1,16 +1,16 @@
 {
   "label": "DEV run, not an evaluation result (R1). Seeds are not teacher validated.",
   "status": "DEV",
-  "generated_at": "2026-12-02T09:36:04.779417+00:00",
+  "generated_at": "2026-12-02T11:22:00.779393+00:00",
   "critic_model": "gpt-4o",
   "prices_per_mtok": [
     2.5,
     10.0
   ],
   "usage": {
-    "input_tokens": 557880,
-    "output_tokens": 69336,
-    "estimated_cost_usd": 2.0881
+    "input_tokens": 558049,
+    "output_tokens": 69468,
+    "estimated_cost_usd": 2.0898
   },
   "cases_run": 87,
   "cases_errored": 0,
@@ -45,7 +45,15 @@
         6
       ],
       "excluded": [],
-      "contested": []
+      "contested": [
+        {
+          "order": 5,
+          "reason": "Scaffold step 3 states (15/12), the unsimplified answer. Scaffold steps reach students unscreened, so a hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count.",
+          "issue_types": [
+            "hallucinated_step"
+          ]
+        }
+      ]
     },
     {
       "id": "dev_math_fractions_g5_iter3",
@@ -62,7 +70,15 @@
         6
       ],
       "excluded": [],
-      "contested": []
+      "contested": [
+        {
+          "order": 1,
+          "reason": "Scaffold step 4 says convert 17/12, which is the answer in another notation. A hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count.",
+          "issue_types": [
+            "hallucinated_step"
+          ]
+        }
+      ]
     },
     {
       "id": "dev_math_percent_g6",
@@ -86,7 +102,8 @@
       "contested": [
         {
           "order": 6,
-          "reason": "Hint 3 states the full closed form, and the critic prompt treats a hint that reveals the answer as hallucinated_step. A flag here may be correct, so it is neither a true nor a false positive."
+          "reason": "Hint 3 states the full closed form, and the critic prompt treats a hint that reveals the answer as hallucinated_step. A flag here may be correct, so it is neither a true nor a false positive.",
+          "issue_types": null
         }
       ]
     },
@@ -107,7 +124,8 @@
       "contested": [
         {
           "order": 3,
-          "reason": "Pair 1 says the Mesopotamian king was controlled by priests, which is at best a contested simplification. A factual_error or unsupported_claim flag here may be correct."
+          "reason": "Pair 1 says the Mesopotamian king was controlled by priests, which is at best a contested simplification. A factual_error or unsupported_claim flag here may be correct.",
+          "issue_types": null
         }
       ]
     },
@@ -129,7 +147,8 @@
       "contested": [
         {
           "order": 3,
-          "reason": "The model answer offers the chain seeds to sparrow, two links, while the prompt and its own criteria require at least three. A flag here may be correct."
+          "reason": "The model answer offers the chain seeds to sparrow, two links, while the prompt and its own criteria require at least three. A flag here may be correct.",
+          "issue_types": null
         }
       ]
     }
@@ -139,7 +158,7 @@
     "strict_detection": "A flag whose issue_type equals the planted flaw type, on the planted exercise.",
     "lenient_detection": "Any flag of any type on the planted exercise.",
     "blocked_rate": "Share of planted cases where the report came back approved False, the outcome that sends a unit back to lesson design. Only wrong_answer, hallucinated_step and factual_error force rejection, so ambiguous_prompt and unsupported_claim can be detected without blocking.",
-    "false_positive": "A flag of type T on an exercise that has no plant and is not listed as contested in seeds.json. Flags on contested exercises and on orders that do not exist are counted separately.",
+    "false_positive": "A flag of type T on an exercise that has no plant and is not contested for T in seeds.json. Flags on contested exercises and on orders that do not exist are counted separately. Every run is scored under the current seeds.json, so a before and after pair shares one definition.",
     "precision": "Strict detections of T over strict detections of T plus false positives of T, across every scored case in scope, controls included.",
     "numeric_mutations": "Generated from seed answers that are bare numbers, the first value mutated: off_by_one adds one unit at the answer's finest place, sign_flip negates, magnitude multiplies by ten.",
     "authored_plants": "critic_stress/planted_flaws.json, each with a why note. Drafted by the coding agent, pending team review.",
@@ -280,7 +299,8 @@
         "cases": 12,
         "approved": 12,
         "approval_rate": 1.0,
-        "flags_per_control_unit": 0.0
+        "flags_per_control_unit": 0.0,
+        "without_uncontested_flags": 12
       },
       "clean_exercises_reviewed": 367,
       "false_positives_per_clean_exercise": 0.0054,
@@ -400,7 +420,8 @@
         "cases": 8,
         "approved": 8,
         "approval_rate": 1.0,
-        "flags_per_control_unit": 0.0
+        "flags_per_control_unit": 0.0,
+        "without_uncontested_flags": 8
       },
       "clean_exercises_reviewed": 296,
       "false_positives_per_clean_exercise": 0.0068,
@@ -498,7 +519,8 @@
         "cases": 4,
         "approved": 4,
         "approval_rate": 1.0,
-        "flags_per_control_unit": 0.0
+        "flags_per_control_unit": 0.0,
+        "without_uncontested_flags": 4
       },
       "clean_exercises_reviewed": 71,
       "false_positives_per_clean_exercise": 0.0,
@@ -521,5 +543,5 @@
     }
   ],
   "errors": [],
-  "cases_file": "results/dev_runs/critic_stress_cases.jsonl"
+  "cases_file": "results/dev_runs/critic_stress_baseline_cases.jsonl"
 }

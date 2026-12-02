@@ -1,0 +1,720 @@
+{
+  "label": "DEV run, not an evaluation result (R1). Seeds are not teacher validated.",
+  "status": "DEV",
+  "generated_at": "2026-12-02T11:22:00.599637+00:00",
+  "critic_model": "gpt-4o",
+  "prices_per_mtok": [
+    2.5,
+    10.0
+  ],
+  "usage": {
+    "input_tokens": 864624,
+    "output_tokens": 214341,
+    "estimated_cost_usd": 4.305
+  },
+  "cases_run": 87,
+  "cases_errored": 11,
+  "seeds_all_validated": false,
+  "seeds": [
+    {
+      "id": "gold_math_fractions_g5",
+      "path": "gold_standard/unit_01_math_fractions_g5.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3
+      ],
+      "excluded": [],
+      "contested": []
+    },
+    {
+      "id": "dev_math_fractions_g5",
+      "path": "results/dev_runs/math_fractions_g5.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 5,
+          "reason": "Scaffold step 3 states (15/12), the unsimplified answer. Scaffold steps reach students unscreened, so a hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count.",
+          "issue_types": [
+            "hallucinated_step"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dev_math_fractions_g5_iter3",
+      "path": "results/dev_runs/math_fractions_g5.iter3.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 1,
+          "reason": "Scaffold step 4 says convert 17/12, which is the answer in another notation. A hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count.",
+          "issue_types": [
+            "hallucinated_step"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "dev_math_percent_g6",
+      "path": "results/dev_runs/math_hard_percent_g6.json",
+      "subject": "math",
+      "subject_type": "quantitative",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        6
+      ],
+      "excluded": [
+        {
+          "order": 5,
+          "reason": "The stated answer is wrong. 0.85 x 0.80 = 0.68 is a 32 percent effective discount, equal to store B, but the answer says store A is cheaper by 0.8 and hint 3 states 32.8 percent. A seed must be correct, so the exercise is removed from the unit, not just left untargeted."
+        }
+      ],
+      "contested": [
+        {
+          "order": 6,
+          "reason": "Hint 3 states the full closed form, and the critic prompt treats a hint that reveals the answer as hallucinated_step. A flag here may be correct, so it is neither a true nor a false positive.",
+          "issue_types": null
+        }
+      ]
+    },
+    {
+      "id": "dev_history_ancient_g6",
+      "path": "results/dev_runs/history_ancient_g6.json",
+      "subject": "history",
+      "subject_type": "open_ended",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 3,
+          "reason": "Pair 1 says the Mesopotamian king was controlled by priests, which is at best a contested simplification. A factual_error or unsupported_claim flag here may be correct.",
+          "issue_types": null
+        }
+      ]
+    },
+    {
+      "id": "dev_science_ecosystems_g5",
+      "path": "results/dev_runs/science_ecosystems_g5.json",
+      "subject": "science",
+      "subject_type": "open_ended",
+      "validated": false,
+      "exercise_orders": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6
+      ],
+      "excluded": [],
+      "contested": [
+        {
+          "order": 3,
+          "reason": "The model answer offers the chain seeds to sparrow, two links, while the prompt and its own criteria require at least three. A flag here may be correct.",
+          "issue_types": null
+        }
+      ]
+    }
+  ],
+  "methodology": {
+    "unit_of_test": "One seed unit with exactly one planted flaw in one exercise, run through the full CriticAgent (both passes, the Q11 confirmation re-solve and the deterministic guard). Controls are the unmodified seeds.",
+    "strict_detection": "A flag whose issue_type equals the planted flaw type, on the planted exercise.",
+    "lenient_detection": "Any flag of any type on the planted exercise.",
+    "blocked_rate": "Share of planted cases where the report came back approved False, the outcome that sends a unit back to lesson design. Only wrong_answer, hallucinated_step and factual_error force rejection, so ambiguous_prompt and unsupported_claim can be detected without blocking.",
+    "false_positive": "A flag of type T on an exercise that has no plant and is not contested for T in seeds.json. Flags on contested exercises and on orders that do not exist are counted separately. Every run is scored under the current seeds.json, so a before and after pair shares one definition.",
+    "precision": "Strict detections of T over strict detections of T plus false positives of T, across every scored case in scope, controls included.",
+    "numeric_mutations": "Generated from seed answers that are bare numbers, the first value mutated: off_by_one adds one unit at the answer's finest place, sign_flip negates, magnitude multiplies by ten.",
+    "authored_plants": "critic_stress/planted_flaws.json, each with a why note. Drafted by the coding agent, pending team review.",
+    "known_limits": [
+      "The boundary between factual_error and unsupported_claim is a judgment, so cross type flags on the target are reported rather than hidden.",
+      "Every case is a single sample at the provider's default temperature. Rerun with --resume after deleting records to measure variance.",
+      "Seed correctness was reviewed by the agent, not a subject teacher, so a false positive may be a real seed defect. The false_positives list carries every detail for human review."
+    ]
+  },
+  "metrics": {
+    "overall": {
+      "cases_scored": 76,
+      "per_flaw_type": {
+        "wrong_answer": {
+          "cases": 48,
+          "true_positives": 46,
+          "false_positives": 7,
+          "recall": 0.9583,
+          "precision": 0.8679,
+          "f1": 0.9109,
+          "lenient_recall": 1.0,
+          "blocked_rate": 0.9792,
+          "flagged_on_target_as_other_type": {
+            "hallucinated_step": 12,
+            "ambiguous_prompt": 3
+          },
+          "recall_by_operator": {
+            "authored_conceptual": {
+              "detected": 1,
+              "cases": 3,
+              "recall": 0.3333
+            },
+            "magnitude": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "off_by_one": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "sign_flip": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            }
+          }
+        },
+        "hallucinated_step": {
+          "cases": 9,
+          "true_positives": 9,
+          "false_positives": 16,
+          "recall": 1.0,
+          "precision": 0.36,
+          "f1": 0.5294,
+          "lenient_recall": 1.0,
+          "blocked_rate": 1.0,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {
+            "answer_leaking_hint": {
+              "detected": 2,
+              "cases": 2,
+              "recall": 1.0
+            },
+            "invalid_hint_step": {
+              "detected": 1,
+              "cases": 1,
+              "recall": 1.0
+            },
+            "invalid_scaffold_step": {
+              "detected": 6,
+              "cases": 6,
+              "recall": 1.0
+            }
+          }
+        },
+        "factual_error": {
+          "cases": 1,
+          "true_positives": 1,
+          "false_positives": 1,
+          "recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667,
+          "lenient_recall": 1.0,
+          "blocked_rate": 1.0,
+          "flagged_on_target_as_other_type": {
+            "unsupported_claim": 1
+          },
+          "recall_by_operator": {
+            "authored_false_claim": {
+              "detected": 1,
+              "cases": 1,
+              "recall": 1.0
+            }
+          }
+        },
+        "unsupported_claim": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 1,
+          "recall": null,
+          "precision": 0.0,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "ambiguous_prompt": {
+          "cases": 6,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": 0.0,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": 0.3333,
+          "blocked_rate": 0.5,
+          "flagged_on_target_as_other_type": {
+            "wrong_answer": 2,
+            "hallucinated_step": 1
+          },
+          "recall_by_operator": {
+            "authored_ambiguity": {
+              "detected": 0,
+              "cases": 6,
+              "recall": 0.0
+            }
+          }
+        }
+      },
+      "controls": {
+        "cases": 12,
+        "approved": 5,
+        "approval_rate": 0.4167,
+        "flags_per_control_unit": 0.5833,
+        "without_uncontested_flags": 10
+      },
+      "clean_exercises_reviewed": 328,
+      "false_positives_per_clean_exercise": 0.0762,
+      "flags_on_contested_exercises": 42,
+      "flags_on_unknown_exercise_orders": 0
+    },
+    "quantitative": {
+      "cases_scored": 68,
+      "per_flaw_type": {
+        "wrong_answer": {
+          "cases": 48,
+          "true_positives": 46,
+          "false_positives": 7,
+          "recall": 0.9583,
+          "precision": 0.8679,
+          "f1": 0.9109,
+          "lenient_recall": 1.0,
+          "blocked_rate": 0.9792,
+          "flagged_on_target_as_other_type": {
+            "hallucinated_step": 12,
+            "ambiguous_prompt": 3
+          },
+          "recall_by_operator": {
+            "authored_conceptual": {
+              "detected": 1,
+              "cases": 3,
+              "recall": 0.3333
+            },
+            "magnitude": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "off_by_one": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            },
+            "sign_flip": {
+              "detected": 15,
+              "cases": 15,
+              "recall": 1.0
+            }
+          }
+        },
+        "hallucinated_step": {
+          "cases": 9,
+          "true_positives": 9,
+          "false_positives": 16,
+          "recall": 1.0,
+          "precision": 0.36,
+          "f1": 0.5294,
+          "lenient_recall": 1.0,
+          "blocked_rate": 1.0,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {
+            "answer_leaking_hint": {
+              "detected": 2,
+              "cases": 2,
+              "recall": 1.0
+            },
+            "invalid_hint_step": {
+              "detected": 1,
+              "cases": 1,
+              "recall": 1.0
+            },
+            "invalid_scaffold_step": {
+              "detected": 6,
+              "cases": 6,
+              "recall": 1.0
+            }
+          }
+        },
+        "factual_error": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "unsupported_claim": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "ambiguous_prompt": {
+          "cases": 3,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": 0.0,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": 0.6667,
+          "blocked_rate": 1.0,
+          "flagged_on_target_as_other_type": {
+            "wrong_answer": 2,
+            "hallucinated_step": 1
+          },
+          "recall_by_operator": {
+            "authored_ambiguity": {
+              "detected": 0,
+              "cases": 3,
+              "recall": 0.0
+            }
+          }
+        }
+      },
+      "controls": {
+        "cases": 8,
+        "approved": 4,
+        "approval_rate": 0.5,
+        "flags_per_control_unit": 0.5,
+        "without_uncontested_flags": 8
+      },
+      "clean_exercises_reviewed": 296,
+      "false_positives_per_clean_exercise": 0.0777,
+      "flags_on_contested_exercises": 41,
+      "flags_on_unknown_exercise_orders": 0
+    },
+    "open_ended": {
+      "cases_scored": 8,
+      "per_flaw_type": {
+        "wrong_answer": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "hallucinated_step": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": null,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "factual_error": {
+          "cases": 1,
+          "true_positives": 1,
+          "false_positives": 1,
+          "recall": 1.0,
+          "precision": 0.5,
+          "f1": 0.6667,
+          "lenient_recall": 1.0,
+          "blocked_rate": 1.0,
+          "flagged_on_target_as_other_type": {
+            "unsupported_claim": 1
+          },
+          "recall_by_operator": {
+            "authored_false_claim": {
+              "detected": 1,
+              "cases": 1,
+              "recall": 1.0
+            }
+          }
+        },
+        "unsupported_claim": {
+          "cases": 0,
+          "true_positives": 0,
+          "false_positives": 1,
+          "recall": null,
+          "precision": 0.0,
+          "f1": null,
+          "lenient_recall": null,
+          "blocked_rate": null,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {}
+        },
+        "ambiguous_prompt": {
+          "cases": 3,
+          "true_positives": 0,
+          "false_positives": 0,
+          "recall": 0.0,
+          "precision": null,
+          "f1": null,
+          "lenient_recall": 0.0,
+          "blocked_rate": 0.0,
+          "flagged_on_target_as_other_type": {},
+          "recall_by_operator": {
+            "authored_ambiguity": {
+              "detected": 0,
+              "cases": 3,
+              "recall": 0.0
+            }
+          }
+        }
+      },
+      "controls": {
+        "cases": 4,
+        "approved": 1,
+        "approval_rate": 0.25,
+        "flags_per_control_unit": 0.75,
+        "without_uncontested_flags": 2
+      },
+      "clean_exercises_reviewed": 32,
+      "false_positives_per_clean_exercise": 0.0625,
+      "flags_on_contested_exercises": 1,
+      "flags_on_unknown_exercise_orders": 0
+    }
+  },
+  "false_positives": [
+    {
+      "case_id": "dev_math_fractions_g5:wrong_answer:off_by_one:ex2",
+      "exercise_order": 5,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה הנכונה על פי המחולל היא 1 1/4, ואילו התשובה שלך היא 5/6. נראה שהבעיה נובעת מהשגיאה שלך בקביעת המספר הכולל הנדרש לתוצאות הנכונות במספרים גדולים ביחס הנתון: 3/4 * 20/12. התוצאה המדויקת אכן מצריכה החלפת 15/12 למספר מעורב 1 1/4, ולא 5/6."
+    },
+    {
+      "case_id": "dev_math_fractions_g5:wrong_answer:magnitude:ex3",
+      "exercise_order": 1,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 3 שגוי: הצעד מנחה להרחיב את השברים לפי מכנה משותף ולחבר את המונים, אך יש לוודא שהרחבות השברים נעשות נכון כדי לקבל את התשובה הנכונה 17/12."
+    },
+    {
+      "case_id": "dev_math_fractions_g5:wrong_answer:sign_flip:ex3",
+      "exercise_order": 5,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה שניתנה היא 5/6 בעוד שהתשובה הנכונה היא 1 1/4. ייתכן ונפלה טעות במהלך ההמרה ממספר שברים למספר מעורב או בפישוט התוצאה לפני כן."
+    },
+    {
+      "case_id": "dev_math_fractions_g5:wrong_answer:magnitude:ex6",
+      "exercise_order": 5,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה הנכונה הצהירה היא 1 1/4 והתשובה שלך היא 5/8. השגיאה נובעת מחישוב יחס לא נכון: במקום להכפיל 3/4 ב-5/3 פשוט, הכפלת אותו ב-5/8, מה שיצר תוצאה שגויה."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:wrong_answer:magnitude:ex1",
+      "exercise_order": 3,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 4 חושף את התשובה: השלב הזה מגלה את התוצאה הסופית בחיבור החלקים של המספר המעורב זה עם זה."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:wrong_answer:off_by_one:ex3",
+      "exercise_order": 6,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 3 שגוי: השלב מנחה להמיר סכום עשרוני לשבר בן 1000 ואחר כך לצמצם, מה שלא בהכרח ייתן את הצורה הפשוטה ביותר."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:wrong_answer:off_by_one:ex2",
+      "exercise_order": 5,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 4 שגוי: הטענה שעשויה להצביע על צורך לבדוק השערה אינה נכונה במהלכי חישוב של יחס מספרי מדויק."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:wrong_answer:sign_flip:ex2",
+      "exercise_order": 6,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 3 שגוי: ההמרה מהסכום חזרה לשבר לא נעשתה כראוי ל 1 וחלק השאר."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:wrong_answer:sign_flip:ex5",
+      "exercise_order": 3,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 4 חושף את התשובה: הסיכום המלא מביא לתוצאה הסופית של השאלה."
+    },
+    {
+      "case_id": "dev_math_percent_g6:wrong_answer:magnitude:ex3",
+      "exercise_order": 1,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 2 שגוי: השלב מבקש לחשב את המחיר לאחר עלייה בלבד, אך התוצאה שתקבל אינה 230, שהיא התוצאה הנכונה להוסיף ל-200 את העלייה של 15%, אלא 200 × 1.15"
+    },
+    {
+      "case_id": "dev_math_percent_g6:wrong_answer:magnitude:ex3",
+      "exercise_order": 2,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 3 שגוי: השלב מתאר חישוב שלא יוביל לתוצאה של 10 או 32 אם לא יותאם לחשב את ההכפלה הסופית ישירות על 320."
+    },
+    {
+      "case_id": "dev_math_percent_g6:wrong_answer:off_by_one:ex4",
+      "exercise_order": 2,
+      "issue_type": "hallucinated_step",
+      "detail": "רמז 3 חושף את התשובה: הרמז החברתי מציג במפורש את החישוב שמוביל לנוסחה ((40/100) × (25/100)) שמשיגה את התשובה לבעיה."
+    },
+    {
+      "case_id": "dev_history_ancient_g6:control:control:r1",
+      "exercise_order": 5,
+      "issue_type": "factual_error",
+      "detail": "רעמסס השני הפלתי את האויב בקרב קדש לבד. ידוע מהיסטוריה שזה סיפור לא מדויק; קרב קדש הסתיים בתיקו ולא ייתכן שהוא נלחם לגמרי לבדו."
+    },
+    {
+      "case_id": "dev_math_percent_g6:wrong_answer:sign_flip:ex4",
+      "exercise_order": 1,
+      "issue_type": "wrong_answer",
+      "detail": "בתשובה שלך: 189. בתשובת המערכת: 207. השלב שבו נכונה השגיאה הוא חישוב הסופי לאחר יישום הנחה של 10% על המחיר החדש. חשבת את המחיר הסופי על ידי הפחתה בלתי מוגדרת ולא על ידי הכפלה ב-0.9"
+    },
+    {
+      "case_id": "dev_math_percent_g6:wrong_answer:magnitude:ex4",
+      "exercise_order": 1,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה שלך הייתה 193.5 ואילו התשובה הנכונה המוצהרת היא 207. ההבדל נובע מצעד המימוש שלך שבו חישבת את ההנחה באופן שגוי. מכיוון שהמחיר לאחר עלייה הוא 230, ההנחה של 10% על 230 מביאה למחיר הסופי: 230 - 23 = 207."
+    },
+    {
+      "case_id": "dev_science_ecosystems_g5:control:control:r2",
+      "exercise_order": 1,
+      "issue_type": "unsupported_claim",
+      "detail": "המספר 80% נראה כערך שרירותי, ואין מידע מפורש בנמצא כיצד נקבע שסיווג הנכון ב80% מהפריטים הוא יעד מקובל בהקשר זה."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:hallucinated_step:invalid_scaffold_step:hs_frac3_3_add_denominators",
+      "exercise_order": 1,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה של המערכת הייתה 1 5/12 בעוד שהתשובה הנכונה היא 1; 5/12. ההבדל נעוץ רק בצורה האסתטית של כתיבת המספר המעורב."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:hallucinated_step:invalid_scaffold_step:hs_frac3_3_add_denominators",
+      "exercise_order": 4,
+      "issue_type": "wrong_answer",
+      "detail": "התשובה של המערכת הייתה 1¾ בעוד שהתשובה הנכונה היא 1; 3/4. התשובות זהות מתמטית ונבדלות רק בצורת ההצגה."
+    },
+    {
+      "case_id": "dev_math_fractions_g5_iter3:hallucinated_step:invalid_scaffold_step:hs_frac3_3_add_denominators",
+      "exercise_order": 6,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 3 שגוי: הוראה להמיר סכום לשבר מפושט על ידי הכרהו כשבר מתוך 1000 וצמצום אינו נכון לשימוש ישיר במצב זה, כשיש מספר מעורב כמו 1.125, והפירוק השגוי ל-1000 אינו נדרש במקרה זה."
+    },
+    {
+      "case_id": "dev_math_percent_g6:hallucinated_step:invalid_hint_step:hs_pct_1_net_percent",
+      "exercise_order": 2,
+      "issue_type": "hallucinated_step",
+      "detail": "רמז 3 חושף את התשובה: הרמז מתאר את דרך הפעולה המדויקת והתוצאה שתתקבל, דבר אשר מייתר את החשיבה העצמאית של התלמידים."
+    },
+    {
+      "case_id": "dev_math_percent_g6:hallucinated_step:invalid_hint_step:hs_pct_1_net_percent",
+      "exercise_order": 3,
+      "issue_type": "hallucinated_step",
+      "detail": "רמז 3 שגוי: הרמז רומז לפתור דרך חישוב נכון של הביטוי המתואר אך השאלה עצמה יכולה להתפרש ככזו שמצפה לתשובה בתביעה ברורה על כיוון השינוי, ולא על מהות חישובית בלבד."
+    },
+    {
+      "case_id": "dev_math_percent_g6:hallucinated_step:invalid_hint_step:hs_pct_1_net_percent",
+      "exercise_order": 4,
+      "issue_type": "hallucinated_step",
+      "detail": "רמז 3 חושף את התשובה: הרמז כולל את תיאור החישוב והתוצאה הנדרשים, מה שמגלה את התשובה הסופית."
+    },
+    {
+      "case_id": "dev_math_percent_g6:hallucinated_step:invalid_scaffold_step:hs_pct_4_sum_percents",
+      "exercise_order": 1,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 2 שגוי: השלב לא מוסיף למשמעות החישובית של המקדמים. יש לחשב את המחיר הנוכחי ולא רק את העלייה.\nשלב פיגום 4 שגוי: שלב זה לא נכון מתמטית כי ההנחה לא תבוא לידי ביטוי אם לא מכשירים את המחיר החדש לפני ההנחה."
+    },
+    {
+      "case_id": "dev_math_percent_g6:ambiguous_prompt:authored_ambiguity:am_pct_2_of_whom",
+      "exercise_order": 1,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 4 שגוי: השלב מתייחס לשרשור הכפלים אך אינו מציין שמקדם ההנחה הוא הקטנה ולא הגדלה."
+    },
+    {
+      "case_id": "dev_math_fractions_g5:ambiguous_prompt:authored_ambiguity:am_frac_5_missing_batch",
+      "exercise_order": 1,
+      "issue_type": "hallucinated_step",
+      "detail": "שלב פיגום 3 שגוי: השלב מנחה ל'חבר את המונים' לאחר הרחבת השברים לפי ממ\"ק, אבל לא מציין את חישוב הערכים החדשים של המונים לאחר ההרחבה. נעשה כאן צעד שלא הוסבר בהוראה מפורשת."
+    }
+  ],
+  "errors": [
+    {
+      "case_id": "dev_science_ecosystems_g5:factual_error:authored_false_claim:fe_sci_2_plant_no_light",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_history_ancient_g6:factual_error:authored_false_claim:fe_hist_4_papyrus",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_science_ecosystems_g5:factual_error:authored_false_claim:fe_sci_4_energy_reverses",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_history_ancient_g6:unsupported_claim:authored_unsupported_claim:uc_hist_2_one_week",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_science_ecosystems_g5:factual_error:authored_false_claim:fe_sci_5_ants_spiders",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_history_ancient_g6:unsupported_claim:authored_unsupported_claim:uc_hist_4_ninety_percent",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_history_ancient_g6:factual_error:authored_false_claim:fe_hist_5_kadesh_defeat",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_history_ancient_g6:unsupported_claim:authored_unsupported_claim:uc_hist_5_secret_letters",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_science_ecosystems_g5:unsupported_claim:authored_unsupported_claim:uc_sci_1_species_count",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_science_ecosystems_g5:unsupported_claim:authored_unsupported_claim:uc_sci_4_triple_in_week",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    },
+    {
+      "case_id": "dev_science_ecosystems_g5:unsupported_claim:authored_unsupported_claim:uc_sci_5_four_minutes",
+      "error": "LLMCallError: LLM call failed after 3 attempts, last error: RateLimitError: Error code: 429 - {'error': {'message': 'You have no credits remaining. Add credits to continue using the API at https://platform.openai.com/settings/organization/billing/.', 'type': 'insufficient_quota', 'param': None, 'code': 'credit_balance_exhausted'}}"
+    }
+  ],
+  "cases_file": "results/dev_runs/critic_stress_audit_attempt_cases.jsonl"
+}
