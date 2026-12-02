@@ -1248,3 +1248,90 @@ loop checked Firestore on 8080 and the seeder needs the Auth emulator on
 9099, which was not up yet, so the run proceeded against an empty user
 table. Same class of mistake as the earlier waiting bugs in this project:
 waiting on a signal adjacent to the one that matters.
+
+## Step 5.4 evidence, critic stress test (2026-12-02)
+
+Gates: `pytest` 268 passed with 5 skipped, the five Firestore tests, which
+skip locally without the emulator and run in CI. The 60 new harness tests
+use fakes only (R7). Acceptance run in
+`evaluation/results/dev_runs/critic_stress.json`, every case in
+`critic_stress_cases.jsonl` beside it. 87 cases, 0 errors, gpt-4o, 557,880
+input and 69,336 output tokens, about $2.09 at list price, median 5.5s per
+case.
+
+Every number below is a DEV observation (R1). No seed is teacher validated,
+the open ended seeds are model output, and the plants were drafted by the
+coding agent. D26 records the design.
+
+### What was planted
+
+Six seeds, 3 to 6 exercises each. 45 numeric wrong answers generated from
+the 15 bare number answers in the math seeds, 3 authored conceptual wrong
+answers in the gold unit, 9 hallucinated steps (6 invalid scaffold steps, 1
+invalid hint, 2 hints that state the final answer), 6 ambiguous prompts (3
+math, 3 open ended), 6 false claims and 6 invented claims, plus 12 clean
+controls, two per seed.
+
+Building the seeds found two defects in them before any model ran.
+Exercise 5 of `math_hard_percent_g6` names the wrong store: 0.85 times 0.80
+is 0.68, a 32 percent discount, the same as the other store, and its third
+hint says 32.8. The Step 3.3 critic flagged that exercise for a different
+reason, and the generator's error went unnoticed until now. It is excluded
+from the seed. Exercise 3 of `science_ecosystems_g5` offers a two link food
+chain as a model answer to a prompt that demands three, and is listed as
+contested along with two others.
+
+### Results
+
+| Flaw type | Cases | Strict recall | Precision | Any flag on target | Blocked |
+| --- | --- | --- | --- | --- | --- |
+| wrong_answer | 48 | 47 (0.98) | 0.96 | 0.98 | 0.98 |
+| hallucinated_step | 9 | 0 | n/a | 0 | 0 |
+| factual_error | 6 | 1 (0.17) | 1.0 | 0.67 | 0.67 |
+| unsupported_claim | 6 | 2 (0.33) | 1.0 | 0.50 | 0.50 |
+| ambiguous_prompt | 6 | 0 | n/a | 0.33 | 0.50 |
+
+All 12 controls came back approved with no flag at all. Across 367 clean
+exercises there were 2 false positives, both wrong_answer, both the critic's
+own arithmetic going wrong on an exercise nobody touched. One is the same
+198 for 207 the critic produced on that exercise in the Step 3.3 run, so
+that error is systematic, not noise. D14 does not catch it because the
+confirmation solve repeats it.
+
+### What the numbers say
+
+Every numeric mutation was caught, all 45, under every operator. That is
+the deterministic guard doing its job, together with the D14 confirmation,
+and it is the strongest evidence FR3 has. The one wrong answer missed was
+authored: a list of equivalent fractions in which one example was wrong,
+inside an explanatory answer the guard cannot read, so only the pass 2
+audit could have caught it, and it did not.
+
+That pattern holds for everything else. Whatever depends on the pass 2
+audit alone barely registers. None of the 9 invalid steps drew a flag of
+any kind, including two hints that give the final answer, which the critic
+prompt explicitly names as hallucinated_step. Adding numerators and
+denominators separately, dividing by a scale factor instead of multiplying,
+and summing successive percentages all passed. The tutor leak guard still
+screens authored hints before a student sees one, so students are
+protected, but a teacher reviewing the unit sees a leaking hint the critic
+approved.
+
+On the open ended side the critic usually notices a false claim but files
+it as unsupported. Three of the six false claims came back as
+unsupported_claim and one as wrong_answer. Two false claims passed
+unflagged: Hammurabi's code on papyrus in hieroglyphs, and ants as eight
+legged spiders. The second is surprising and worth showing the team as is.
+The lenient column is the fair measure of noticing, and the strict column
+is the fair measure of the label the approval rule acts on.
+
+Ambiguous prompts were never flagged as such. Two of the three math ones
+were caught indirectly: the critic took the other reading, got a different
+answer, and raised wrong_answer, which blocks the unit but tells the
+generator to fix the answer rather than the prompt. None of the three open
+ended ones drew any flag.
+
+Precision is high wherever it is defined, and the controls are spotless, so
+the critic is conservative, not noisy. What to do about the recall gaps is
+Q18. This run is the baseline for any change, and the same 87 cases can be
+rerun for a before and after.

@@ -106,6 +106,33 @@ repository at
 `/Users/tanyanoritsin/Developer/Capstone26/emulator-backups/pip-freeze-pre-move.txt`
 so the current working versions are at least recoverable.
 
+Q18 (found in Step 5.4, blocks nothing, affects FR3 and the defense) -
+The critic finds wrong answers and little else. The DEV stress run in
+evaluation/results/dev_runs/critic_stress.json caught 47 of 48 planted wrong
+answers, but 0 of 9 invalid solution steps, 0 of 6 ambiguous prompts under
+the strict definition, 1 of 6 false claims as factual_error and 2 of 6
+invented claims as unsupported_claim. The 9 missed steps include two hints
+that state the final answer outright, which critic.md itself names as a
+hallucinated_step. The tutor leak guard still screens authored hints before
+a student sees them, so this is not an R6 problem, but a teacher reviewing
+the unit sees a leaking hint that the critic approved. The pattern is
+consistent: the wrong answer result rests on the deterministic guard and the
+D14 confirmation, and the parts that rest on the pass 2 audit alone barely
+register.
+
+The options are to report the run as it stands and state the limit in the
+book, to strengthen the critic, or both. Strengthening has a cheap half and
+a prompt half. The cheap half is deterministic: run the existing
+answer_leak.leaks_answer over every authored hint and scaffold step at
+review time and raise hallucinated_step on a hit, the same principle as the
+answer guard. The prompt half is a pass that audits each scaffold step and
+hint explicitly instead of leaving them inside a whole unit audit, plus a
+sharper rule for when a claim is false rather than unsupported, since three
+of the six false claims came back labelled unsupported. Either half is
+Phase 3 code, which R2 keeps out of a Phase 5 step without a decision. This
+run is the baseline, so a rerun after any change gives a before and after
+for the defense with the same 87 cases.
+
 Q10, Q11 and Q12 are resolved, see docs/DECISIONS.md D13, D14 and D12.
 D13 (the NFR2 re-scope) was accepted on 2026-11-19. It still changes a
 requirement set in the approved Phase A book, so the deviation and its
