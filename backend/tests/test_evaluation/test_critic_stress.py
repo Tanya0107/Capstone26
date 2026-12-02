@@ -373,3 +373,45 @@ async def test_replayed_leak_check_matches_the_live_critic(seeds, plants):
     assert replayed["approved"] == live["approved"] is False
     # Both the plant on exercise 2 and the seed's own leak on exercise 5
     assert {i["exercise_order"] for i in live["issues"]} == {2, 5}
+
+
+# ------------------------------------------- deterministic hard policy (Q19)
+def _policy_record(case, issues, approved=False):
+    return {
+        "case_id": case.case_id, "seed_id": case.seed_id, "subject_type": case.subject_type,
+        "approved": approved,
+        "issues": [{"exercise_order": o, "issue_type": t, "detail": "x"} for o, t in issues],
+    }
+
+
+def test_deterministic_hard_keeps_flags_and_approves_model_only_issues(seeds, plants):
+    """A model flag stays in the record for recall but no longer rejects."""
+    case = next(c for c in stress.build_cases(seeds, plants)
+                if c.seed_id == "dev_history_ancient_g6" and c.flaw_type == "factual_error")
+    record = _policy_record(case, [(case.target_order, "factual_error"), (1, "ambiguous_prompt")])
+    replayed = stress.replay_deterministic_hard([record], {case.case_id: case})[0]
+    assert replayed["approved"] is True
+    assert replayed["issues"] == record["issues"]
+    assert record["approved"] is False  # the input is not mutated
+
+
+def test_deterministic_hard_rejects_a_bare_number_wrong_answer(seeds, plants):
+    case = next(c for c in stress.build_cases(seeds, plants)
+                if c.operator == "off_by_one")
+    record = _policy_record(case, [(case.target_order, "wrong_answer")], approved=True)
+    replayed = stress.replay_deterministic_hard([record], {case.case_id: case})[0]
+    assert replayed["approved"] is False
+
+
+def test_deterministic_hard_leaves_a_worded_answer_to_the_model(seeds, plants):
+    """The guard does not decide worked or worded answers, so a wrong_answer
+    there is the model's opinion and stays advisory."""
+    case = next(c for c in stress.build_cases(seeds, plants) if c.operator == "authored_conceptual")
+    record = _policy_record(case, [(case.target_order, "wrong_answer")])
+    assert stress.replay_deterministic_hard([record], {case.case_id: case})[0]["approved"] is True
+
+
+def test_deterministic_hard_rejects_a_leak_the_record_missed(seeds, plants):
+    case = next(c for c in stress.build_cases(seeds, plants) if c.case_id.endswith("hs_leak_frac_2"))
+    record = _policy_record(case, [], approved=True)
+    assert stress.replay_deterministic_hard([record], {case.case_id: case})[0]["approved"] is False

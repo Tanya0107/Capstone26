@@ -1483,3 +1483,43 @@ Lower effort cut a quarter of the cost and a third of the time and left
 precision where it was. The strictness is how the model reads the current
 prompt, not how long it thinks, so effort is not the lever. gpt-4o stays
 the default and the choice of the next lever is Q19.
+
+### Q19 option (b), only the deterministic checks reject, measured offline
+
+`--rescore --hard-policy deterministic` keeps every recorded flag and
+recomputes approval so that only two sources reject a unit: the leak
+check, recomputed exactly from each case, and a wrong_answer on an
+exercise whose stated answer is a bare number. For those answers the
+critic already drops any wrong_answer its own blind solve agreed with,
+so one that survived is a confirmed guard mismatch, unless the blind
+solve itself was not a number. That is the one approximation, and it
+shows on the ambiguous prompt plants, where the model's "no single
+answer" was counted as a guard hit. No model was called. Evidence:
+the three `*_deterministic_hard.json` files beside each run.
+
+| | gpt-4o | gpt-6.2-sol medium | gpt-6.2-sol low |
+| --- | --- | --- | --- |
+| Controls approved, current rule | 8 of 12 | 0 of 12 | 1 of 12 |
+| Controls approved, deterministic rule | 8 of 12 | 8 of 12 | 8 of 12 |
+| Numeric wrong answers blocked | 45 of 45 | 45 of 45 | 45 of 45 |
+| Worded wrong answers blocked | 0 of 3 | 0 of 3 | 0 of 3 |
+| Invalid steps blocked by the plant itself | 2 of 9 | 2 of 9 | 2 of 9 |
+| False claims and unsupported claims blocked | 0 of 12 | 0 of 12 | 0 of 12 |
+| Flaws shown to the teacher, strict | 52 of 75 | 71 of 75 | 72 of 75 |
+| Warnings per clean unit | 0.33 | 12.2 | 11.1 |
+
+The four rejected controls are the two seeds that leak their answer in a
+scaffold step, twice each, so under this rule every clean unit passes.
+Blocking becomes the same for every model because it no longer depends on
+one: numeric answers and leaks only. A false claim, a worded wrong answer
+or an invalid step that does not leak reaches the teacher as a warning
+and never triggers regeneration. The model then decides only what the
+teacher is warned about. gpt-6.2-sol warns on nearly every planted flaw
+and also about eleven times per clean unit, mostly pedantic, so the real
+warnings would drown. gpt-4o is quiet and misses most of them.
+
+Option (b) fixes the rejection problem for any model but not the noise,
+and it gives up blocking false claims, which the current rule blocks for
+1 to 4 of 6 depending on the model. The latency is unchanged, 37s to 52s
+per review at the median on gpt-6.2-sol, though fewer regenerations make
+it matter less. The live critic is unchanged, this is a measurement.

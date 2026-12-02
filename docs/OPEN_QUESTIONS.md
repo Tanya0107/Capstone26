@@ -156,6 +156,13 @@ rescoring, but it gives up the recall gain on steps and claims. (c) Try
 gpt-6.2-astra, about $19 a run and likely slower. (d) Another non-Anthropic
 vendor, which keeps D1's independence but needs a new client path. Needs a
 decision on which to try, each run is paid.
+Measured offline for (b), at no cost: every model then approves 8 of 12
+controls (the 4 rejections are the seeds' own leaks) and blocks 45 of 45
+numeric wrong answers, but no false claim, worded wrong answer or
+non-leaking invalid step is ever blocked, and gpt-6.2-sol leaves about 11
+warnings on every clean unit (prompt_log, Q19 option b). (b) alone trades
+the rejection problem for a noise problem, so (a) is still needed to cut
+the warnings, with or without (b).
 
 Q10, Q11 and Q12 are resolved, see docs/DECISIONS.md D13, D14 and D12.
 D13 (the NFR2 re-scope) was accepted on 2026-11-19. It still changes a

@@ -776,6 +776,52 @@ def replay_leak_check(records: list[dict], cases: dict[str, Case]) -> list[dict]
     return replayed
 
 
+DETERMINISTIC_HARD_NOTE = (
+    "Approval recomputed offline under the deterministic hard policy (Q19 "
+    "option b). Every recorded flag is kept and still scored for recall, but "
+    "only two sources may reject a unit: the leak check, recomputed exactly "
+    "from each case's content, and a wrong_answer on an exercise whose stated "
+    "answer is a bare number. For those the critic drops any wrong_answer its "
+    "own blind solve agreed with, so one that survived is a confirmed guard "
+    "mismatch unless the blind solve itself was not a number. Every other "
+    "flag, and the model's own verdict, is advisory."
+)
+
+
+def replay_deterministic_hard(records: list[dict], cases: dict[str, Case]) -> list[dict]:
+    """Recompute approved as if only the deterministic checks could reject.
+
+    The leak check is exact, it reads only the unit. The answer guard is
+    approximated from the record, which keeps the final issues and not the
+    guard's mismatch list: a wrong_answer counts when the stated answer is a
+    bare number, the domain where the guard always decides. Records keep
+    their flags, so detection is unchanged and only blocking moves.
+    """
+    from app.agents.pipeline.critic_agent import CriticAgent
+    from app.agents.pipeline.hint_audit import _is_bare_numeric
+
+    replayed = []
+    for record in records:
+        record = copy.deepcopy(record)
+        if record.get("error"):
+            replayed.append(record)
+            continue
+        exercises = {
+            ex.order: ex for lesson in cases[record["case_id"]].lessons for ex in lesson.exercises
+        }
+        leaks = CriticAgent._leak_issues(list(exercises.values()))
+        guard_hits = [
+            issue for issue in record["issues"]
+            if issue["issue_type"] == "wrong_answer"
+            and issue["exercise_order"] in exercises
+            and _is_bare_numeric(exercises[issue["exercise_order"]].correct_answer)
+        ]
+        record["approved"] = not (leaks or guard_hits)
+        record["hard_policy"] = "deterministic"
+        replayed.append(record)
+    return replayed
+
+
 def build_results(records: list[dict], seeds: dict[str, Seed], *, final: bool,
                   model_name: str, cases_file: Path,
                   reasoning_effort: Optional[str] = None) -> dict:
@@ -853,6 +899,8 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--label", help="name the run, files become critic_stress_LABEL.json and _cases.jsonl")
     parser.add_argument("--replay-leak-check", action="store_true",
                         help="with --rescore, add the deterministic leak check to the recorded run offline")
+    parser.add_argument("--hard-policy", choices=["deterministic"],
+                        help="with --rescore, recompute approval so only the leak check and the answer guard reject")
     return parser.parse_args(argv)
 
 
@@ -877,6 +925,8 @@ def main(argv: Optional[list[str]] = None) -> int:
         )
     if args.replay_leak_check and not args.rescore:
         raise SystemExit("--replay-leak-check only rescores a recorded run, add --rescore")
+    if args.hard_policy and not args.rescore:
+        raise SystemExit("--hard-policy only rescores a recorded run, add --rescore")
     if args.label and not re.fullmatch(r"[a-z0-9_]+", args.label):
         raise SystemExit("--label takes lowercase letters, digits and underscores")
     results_file, cases_file = output_paths(args.final, args.label)
@@ -916,6 +966,9 @@ def main(argv: Optional[list[str]] = None) -> int:
     if args.replay_leak_check:
         records = replay_leak_check(records, {case.case_id: case for case in selected})
         results_file = results_file.with_name(results_file.stem + "_plus_leak_check.json")
+    if args.hard_policy:
+        records = replay_deterministic_hard(records, {case.case_id: case for case in selected})
+        results_file = results_file.with_name(results_file.stem + "_deterministic_hard.json")
     results = build_results(records, seeds, final=args.final, model_name=model_name,
                             cases_file=cases_file,
                             reasoning_effort=settings.critic_reasoning_effort)
@@ -925,6 +978,8 @@ def main(argv: Optional[list[str]] = None) -> int:
             "check (app/agents/pipeline/hint_audit.py) was applied offline to "
             "each case's content, which is exactly what the critic now adds."
         )
+    if args.hard_policy:
+        results["hard_policy"] = DETERMINISTIC_HARD_NOTE
     results_file.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {results_file} ({len(records)} cases, "
           f"estimated cost ${results['usage']['estimated_cost_usd']})")
