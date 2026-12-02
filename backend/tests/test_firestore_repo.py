@@ -227,10 +227,14 @@ def test_tutor_turn_mirror_round_trip():
     assert stored["createdAt"] is not None
     # The transcript is addressed by query, so the keys the client filters on
     # have to be on the document itself.
-    found = list(
-        db.collection("tutorTurns")
+    # The emulator keeps data between runs, so look for this turn among any
+    # earlier ones and delete it after, instead of expecting a single match.
+    found = {
+        doc.id
+        for doc in db.collection("tutorTurns")
         .where(filter=FieldFilter("studentKey", "==", "s_turn"))
         .where(filter=FieldFilter("exerciseKey", "==", "e_turn"))
         .stream()
-    )
-    assert len(found) == 1
+    }
+    db.collection("tutorTurns").document(turn_id).delete()
+    assert turn_id in found
