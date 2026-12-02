@@ -199,4 +199,45 @@ export const strings = {
   dashCriticUnknown: "אין דוח ביקורת",
   dashLiveNote:
     "הרשימה מתעדכנת מעצמה. יחידה שהיצירה שלה הסתיימה בשרת אחרי שהדפדפן הפסיק לחכות תופיע כאן בטיוטה.",
+
+  // Analytics Dashboard (FR8, FR13, Step 5.2)
+  analyticsTitle: "מדדי התקדמות",
+  analyticsIntro:
+    "מה התלמידים עשו ביחידה הזו: זמן עבודה, בקשות עזרה והשלמה. המספרים מתארים את הכיתה הזו בלבד.",
+  analyticsDisclaimer:
+    "אלה נתוני מעקב לכיתה הזו ולא תוצאות הערכה של המערכת. אין כאן ציון לתלמיד ואין השוואה ליעדים.",
+  analyticsPickAssignment: "בחרו יחידה",
+  analyticsNoAssignments: "עדיין לא פרסמתם יחידה לתלמידים, ולכן אין מה למדוד.",
+  analyticsLoading: "טוען נתונים",
+  analyticsErrorTitle: "לא הצלחנו לטעון את הנתונים",
+  analyticsErrorNetwork: "אין חיבור לשרת. בדקו את החיבור ונסו שוב.",
+  analyticsErrorTimeout: "השרת לא ענה בזמן. נסו שוב.",
+  analyticsErrorForbidden: "אין לכם הרשאה לנתונים של היחידה הזו.",
+  analyticsErrorNotFound: "היחידה הזו לא נמצאה.",
+  analyticsErrorServer: "השרת החזיר שגיאה. נסו שוב.",
+  analyticsRetry: "נסו שוב",
+
+  analyticsRoster: "תלמידים ביחידה",
+  analyticsStarted: "התחילו",
+  analyticsCompleted: "סיימו",
+  analyticsNoData: "ללא נתונים",
+
+  analyticsChartSeconds: "זמן עבודה פעיל, בשניות",
+  analyticsChartHsr: "בקשות עזרה לכל תרגיל",
+  analyticsStudent: "תלמיד",
+  analyticsStatus: "מצב",
+  analyticsStatusNotStarted: "לא התחיל",
+  analyticsStatusInProgress: "בתהליך",
+  analyticsStatusCompleted: "סיים",
+
+  analyticsAtt: "זמן עבודה אופייני",
+  analyticsAttHint: "חציון אורך רצף העבודה, בלי זמני המתנה",
+  analyticsTcv: "זמן לפתרון היחידה",
+  analyticsTcvHint: "זמן העבודה הפעיל עד להשלמת היחידה",
+  analyticsHsr: "יחס בקשות עזרה",
+  analyticsHsrHint: "בקשות עזרה מהמדריך חלקי מספר התרגילים שנוסו",
+  analyticsNgs: "שיפור מנורמל",
+  analyticsNgsPending:
+    "שיפור מנורמל יחושב רק אחרי מבחן לפני ואחרי בפיילוט. אין נתון כזה במערכת עדיין, ולכן השדה ריק ולא אפס.",
+  analyticsSeconds: "שניות",
 } as const;

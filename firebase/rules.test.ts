@@ -10,6 +10,7 @@
  *   student cannot update or delete any telemetryEvents
  *   teacher can create and update own curriculumModules, not another teacher's
  *   unauthenticated requests are denied everywhere
+ *   nobody writes tutorTurns from a client, and a student reads only own
  * Plus the D11 audience gating on exercises and curriculumModules.
  */
 import { readFileSync } from "node:fs";
@@ -118,6 +119,26 @@ beforeEach(async () => {
       assignmentKey: "a1",
       attSeconds: 30,
       hsrcCount: 0,
+    });
+    await setDoc(doc(db, "tutorTurns/tt1"), {
+      studentKey: "s1",
+      assignmentKey: "a1",
+      exerciseKey: "e1",
+      studentMessage: "I do not know where to start",
+      hintText: "What does half of something mean?",
+      hintLevel: 1,
+      affectiveState: "unknown",
+      tone: "neutral",
+    });
+    await setDoc(doc(db, "tutorTurns/tt2"), {
+      studentKey: "s2",
+      assignmentKey: "a2",
+      exerciseKey: "e1",
+      studentMessage: "same question from another child",
+      hintText: "What do you already know?",
+      hintLevel: 1,
+      affectiveState: "unknown",
+      tone: "neutral",
     });
     await setDoc(doc(db, "feedbackMemoryBank/mem1"), {
       teacherKey: "t1",
@@ -253,6 +274,63 @@ describe("telemetryEvents append only log", () => {
         assignmentKey: "a1",
         attSeconds: 15,
         hsrcCount: 0,
+      })
+    );
+  });
+});
+
+describe("tutorTurns transcript, backend written (D15, Step 4.6)", () => {
+  it("student reads own turn, not another student's", async () => {
+    await assertSucceeds(getDoc(doc(asStudent(), "tutorTurns/tt1")));
+    await assertFails(getDoc(doc(asStudent(), "tutorTurns/tt2")));
+  });
+
+  it("student can query only with the own studentKey filter", async () => {
+    // The shape lib/firebase/tutorTurns.ts uses to restore a conversation.
+    const ok = query(
+      collection(asStudent(), "tutorTurns"),
+      where("studentKey", "==", "s1"),
+      where("exerciseKey", "==", "e1")
+    );
+    await assertSucceeds(getDocs(ok));
+    await assertFails(getDocs(collection(asStudent(), "tutorTurns")));
+  });
+
+  // The property that makes the transcript evidence rather than testimony.
+  it("student cannot write a turn at all, even their own", async () => {
+    await assertFails(
+      setDoc(doc(asStudent(), "tutorTurns/forged"), {
+        studentKey: "s1",
+        assignmentKey: "a1",
+        exerciseKey: "e1",
+        studentMessage: "what is the answer",
+        hintText: "the answer is 1/4",
+        hintLevel: 4,
+      })
+    );
+  });
+
+  it("nobody updates or deletes a turn, including a teacher", async () => {
+    await assertFails(updateDoc(doc(asStudent(), "tutorTurns/tt1"), { hintText: "changed" }));
+    await assertFails(deleteDoc(doc(asStudent(), "tutorTurns/tt1")));
+    await assertFails(updateDoc(doc(asTeacher(), "tutorTurns/tt1"), { hintText: "changed" }));
+    await assertFails(deleteDoc(doc(asTeacher(), "tutorTurns/tt1")));
+  });
+
+  it("teacher reads any turn, which Phase 5 analytics needs", async () => {
+    await assertSucceeds(getDoc(doc(asTeacher(), "tutorTurns/tt1")));
+    await assertSucceeds(getDocs(collection(asTeacher(), "tutorTurns")));
+  });
+
+  it("teacher cannot write a turn either", async () => {
+    await assertFails(
+      setDoc(doc(asTeacher(), "tutorTurns/teacher_forged"), {
+        studentKey: "s1",
+        assignmentKey: "a1",
+        exerciseKey: "e1",
+        studentMessage: "x",
+        hintText: "y",
+        hintLevel: 1,
       })
     );
   });
@@ -396,6 +474,7 @@ describe("unauthenticated access", () => {
     await assertFails(getDoc(doc(asAnon(), "assignments/a1")));
     await assertFails(getDoc(doc(asAnon(), "studentProgress/a1__s1")));
     await assertFails(getDoc(doc(asAnon(), "telemetryEvents/ev1")));
+    await assertFails(getDoc(doc(asAnon(), "tutorTurns/tt1")));
     await assertFails(
       setDoc(doc(asAnon(), "telemetryEvents/anon1"), { studentKey: "s1", attSeconds: 1 })
     );

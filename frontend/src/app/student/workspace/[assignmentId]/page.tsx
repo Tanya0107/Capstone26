@@ -25,6 +25,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import ExerciseCard, { type AnswerState } from "@/components/student/ExerciseCard";
 import ProgressSummary from "@/components/student/ProgressSummary";
+import SocraticBot from "@/components/student/SocraticBot";
 import { strings, subjectLabel } from "@/components/student/strings";
 import {
   isRecoverable,
@@ -56,7 +57,7 @@ function errorKind(error: Error): LoadError | null {
 
 export default function WorkspacePage({ params }: { params: { assignmentId: string } }) {
   const assignmentKey = params.assignmentId;
-  const { user, loading: authLoading } = useAuth();
+  const { user, idToken, loading: authLoading } = useAuth();
   const studentKey = user?.uid ?? "";
 
   const [assignment, setAssignment] = useState<Assignment | null | undefined>(undefined);
@@ -87,11 +88,11 @@ export default function WorkspacePage({ params }: { params: { assignmentId: stri
   const exerciseKey = exercise?.exerciseId ?? "";
 
   // ---- Telemetry (Step 4.5, NFR5) ----
-  // Accrues active time on the open exercise and stops when it changes. The
-  // returned recordHelp is for the tutor send handler in Step 4.6 and is
-  // deliberately not called here: a scaffold reveal is not an Ask the tutor
-  // click, and hsrcCount has no event type to tell the two apart (D22).
-  useTelemetry(assignmentKey, exerciseKey);
+  // Accrues active time on the open exercise and stops when it changes.
+  // recordHelp goes to the bot's send handler and nowhere else: a scaffold
+  // reveal is not an Ask the tutor click, and hsrcCount has no event type to
+  // tell the two apart (D22).
+  const { recordHelp } = useTelemetry(assignmentKey, exerciseKey);
 
   // ---- Listeners (NFR3) ----
   useEffect(() => {
@@ -366,20 +367,31 @@ export default function WorkspacePage({ params }: { params: { assignmentId: stri
         </p>
       ) : null}
 
-      <ExerciseCard
-        exercise={exercise}
-        position={Math.min(viewIndex, total - 1) + 1}
-        total={total}
-        draft={draft}
-        onDraftChange={onDraftChange}
-        onSubmit={onSubmit}
-        state={answerState}
-        bufferingOn={buffering}
-        error={answerError}
-        revealedSteps={revealed[exerciseKey] ?? 0}
-        onRevealStep={revealStep}
-        onCollapseSteps={collapseSteps}
-      />
+      {/* The bot sits beside the exercise on a wide screen and under it on a
+          phone, which is the order a child reads in either case. */}
+      <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <ExerciseCard
+          exercise={exercise}
+          position={Math.min(viewIndex, total - 1) + 1}
+          total={total}
+          draft={draft}
+          onDraftChange={onDraftChange}
+          onSubmit={onSubmit}
+          state={answerState}
+          bufferingOn={buffering}
+          error={answerError}
+          revealedSteps={revealed[exerciseKey] ?? 0}
+          onRevealStep={revealStep}
+          onCollapseSteps={collapseSteps}
+        />
+        <SocraticBot
+          studentKey={studentKey}
+          assignmentKey={assignmentKey}
+          exerciseKey={exerciseKey}
+          idToken={idToken}
+          onHelpRequest={recordHelp}
+        />
+      </div>
 
       <div className="flex min-w-0 flex-wrap items-center justify-between gap-3">
         <button

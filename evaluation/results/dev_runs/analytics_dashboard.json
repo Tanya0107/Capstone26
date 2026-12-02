@@ -1,0 +1,276 @@
+{
+  "label": "DEV demo evidence, not an evaluation result (R1)",
+  "harness": {
+    "server": "next dev 14.2.35, local disk at ~/Developer",
+    "backend": "http://localhost:8000",
+    "modelCalls": "none, this step calls no model",
+    "note": "Expected values are hand computed in the script, see EXPECTED."
+  },
+  "expected": {
+    "s01": {
+      "att": 30,
+      "tcv": 105,
+      "hsr": 1.5,
+      "status": "completed"
+    },
+    "s02": {
+      "att": 22.5,
+      "tcv": null,
+      "hsr": 0,
+      "status": "inProgress"
+    },
+    "s03": {
+      "att": null,
+      "tcv": null,
+      "hsr": null,
+      "status": "notStarted"
+    },
+    "summary": {
+      "roster": 3,
+      "started": 2,
+      "completed": 1,
+      "nodata": 1
+    },
+    "s02ActiveTotal": 45
+  },
+  "checks": {
+    "the_deep_linked_assignment_is_the_one_selected": {
+      "ok": true,
+      "detail": {
+        "selected": "ZZ6tZC74LhEq2GviQS3K",
+        "expected": "ZZ6tZC74LhEq2GviQS3K"
+      }
+    },
+    "s01_matches_the_hand_computed_values": {
+      "ok": true,
+      "detail": {
+        "got": {
+          "att": 30,
+          "tcv": 105,
+          "hsr": 1.5,
+          "status": "completed"
+        },
+        "want": {
+          "att": 30,
+          "tcv": 105,
+          "hsr": 1.5,
+          "status": "completed"
+        }
+      }
+    },
+    "s02_matches_the_hand_computed_values": {
+      "ok": true,
+      "detail": {
+        "got": {
+          "att": 22.5,
+          "tcv": null,
+          "hsr": 0,
+          "status": "inProgress"
+        },
+        "want": {
+          "att": 22.5,
+          "tcv": null,
+          "hsr": 0,
+          "status": "inProgress"
+        }
+      }
+    },
+    "s03_matches_the_hand_computed_values": {
+      "ok": true,
+      "detail": {
+        "got": {
+          "att": null,
+          "tcv": null,
+          "hsr": null,
+          "status": "notStarted"
+        },
+        "want": {
+          "att": null,
+          "tcv": null,
+          "hsr": null,
+          "status": "notStarted"
+        }
+      }
+    },
+    "the_idle_gap_pulls_att_below_the_total_active_time": {
+      "ok": true,
+      "detail": {
+        "activeSecondsTotal": 45,
+        "att": 22.5,
+        "why": "s02 worked 45s in two spells separated by more than the 90s cutoff, so the typical spell is 22.5s and not 45s."
+      }
+    },
+    "a_student_who_never_started_is_blank_and_not_zero": {
+      "ok": true,
+      "detail": {
+        "row": {
+          "att": "",
+          "tcv": "",
+          "hsr": "",
+          "ngs": "",
+          "status": "notStarted",
+          "text": "מאיה אזולאילא התחיל––––"
+        },
+        "why": "Zero would read as a child who worked and asked nothing."
+      }
+    },
+    "the_summary_counts_the_class": {
+      "ok": true,
+      "detail": {
+        "got": {
+          "roster": 3,
+          "started": 2,
+          "completed": 1,
+          "nodata": 1
+        },
+        "want": {
+          "roster": 3,
+          "started": 2,
+          "completed": 1,
+          "nodata": 1
+        }
+      }
+    },
+    "ngs_is_absent_everywhere_and_the_screen_says_why": {
+      "ok": true,
+      "detail": {
+        "ngsValues": [
+          "",
+          "",
+          ""
+        ],
+        "noteChars": 101
+      }
+    },
+    "the_r1_disclaimer_is_on_the_screen": {
+      "ok": true,
+      "detail": {
+        "chars": 92
+      }
+    },
+    "the_charts_plot_every_measured_value_and_nothing_for_a_missing_one": {
+      "ok": true,
+      "detail": {
+        "seconds": {
+          "svgs": 3,
+          "slots": 4,
+          "drawn": 3
+        },
+        "hsr": {
+          "svgs": 1,
+          "slots": 2,
+          "drawn": 1
+        },
+        "why": "s02 has no TCV, so that slot draws nothing. s02's HSR is a real zero, which also draws nothing because a zero bar has no height."
+      }
+    },
+    "no_personal_data_or_content_in_the_analytics_response": {
+      "ok": true,
+      "detail": {
+        "responses": 1,
+        "leaked": []
+      }
+    },
+    "names_are_joined_in_the_browser_not_served_by_the_api": {
+      "ok": true,
+      "detail": {
+        "withNames": 3,
+        "of": 3
+      }
+    },
+    "no_horizontal_overflow_at_phone_width": {
+      "ok": true,
+      "detail": {
+        "scrollWidth": 390,
+        "clientWidth": 390,
+        "dir": "rtl"
+      }
+    },
+    "no_console_errors": {
+      "ok": true,
+      "detail": []
+    }
+  },
+  "timestamp": "2026-11-28T21:39:49.333Z",
+  "fixture": {
+    "moduleKey": "guOHOlqf7bbiGKtFE6SI",
+    "exerciseKeys": [
+      "QE2riLY4iza7ysFqvwxI",
+      "HIYqhEjlVrBP8m576OyQ"
+    ],
+    "assignmentKey": "ZZ6tZC74LhEq2GviQS3K",
+    "eventIds": [
+      "s01__mx0xoa9b__0",
+      "s01__mx0xoa9b__1",
+      "s01__mx0xoa9b__2",
+      "s01__mx0xoa9b__3",
+      "s01__mx0xoa9b__4",
+      "s01__mx0xoa9b__5",
+      "s01__mx0xoa9b__6",
+      "s02__mx0xoa9b__7",
+      "s02__mx0xoa9b__8",
+      "s02__mx0xoa9b__9"
+    ],
+    "title": "מדדים mx0xoa9b",
+    "beats": 10
+  },
+  "rendered": {
+    "s01": {
+      "att": "30",
+      "tcv": "105",
+      "hsr": "1.5",
+      "ngs": "",
+      "status": "completed",
+      "text": "נועה פרץסיים30.0105.01.50–"
+    },
+    "s02": {
+      "att": "22.5",
+      "tcv": "",
+      "hsr": "0",
+      "ngs": "",
+      "status": "inProgress",
+      "text": "איתי ביטוןבתהליך22.5–0.00–"
+    },
+    "s03": {
+      "att": "",
+      "tcv": "",
+      "hsr": "",
+      "ngs": "",
+      "status": "notStarted",
+      "text": "מאיה אזולאילא התחיל––––"
+    }
+  },
+  "summary": {
+    "roster": 3,
+    "started": 2,
+    "completed": 1,
+    "nodata": 1
+  },
+  "charts": {
+    "seconds": {
+      "svgs": 3,
+      "slots": 4,
+      "drawn": 3
+    },
+    "hsr": {
+      "svgs": 1,
+      "slots": 2,
+      "drawn": 1
+    }
+  },
+  "analyticsResponses": [
+    {
+      "status": 200,
+      "bytes": 342
+    }
+  ],
+  "phoneWidth": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "dir": "rtl"
+  },
+  "consoleErrors": [],
+  "cleanedUp": 18,
+  "ok": true,
+  "failures": []
+}

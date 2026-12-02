@@ -96,3 +96,55 @@ export function listenToMyModules(
     (error) => onError(error),
   );
 }
+
+/** One published assignment of this teacher's, for the analytics selector. */
+export interface TeacherAssignment {
+  assignmentKey: string;
+  moduleKey: string;
+  studentCount: number;
+  status: "active" | "used";
+  publishedAt: Date | null;
+}
+
+/**
+ * The assignments this teacher published (FR8 entry point).
+ *
+ * Ordered in JavaScript rather than in Firestore, which is the opposite of
+ * the choice listenToMyModules makes, for two reasons that both come from
+ * D20's lesson. An orderBy silently excludes documents missing the ordered
+ * field, and publishedAt is a serverTimestamp that is null on the local echo
+ * of a write, so a just published assignment would vanish from this list for
+ * a moment. And ordering in Firestore would need a composite index on
+ * (teacherKey, publishedAt) for a list that is one class per unit, which is
+ * not a page worth an index.
+ */
+export function listenToMyAssignments(
+  teacherKey: string,
+  onChange: (assignments: TeacherAssignment[]) => void,
+  onError: (error: Error) => void,
+): () => void {
+  return onSnapshot(
+    query(
+      collection(db, "assignments"),
+      where("teacherKey", "==", teacherKey),
+      limit(MODULE_PAGE_SIZE),
+    ),
+    (snapshot) => {
+      const rows = snapshot.docs.map((d) => {
+        const data = d.data();
+        return {
+          assignmentKey: d.id,
+          moduleKey: String(data.moduleKey ?? ""),
+          studentCount: Array.isArray(data.assignedTo) ? data.assignedTo.length : 0,
+          status: data.status === "used" ? ("used" as const) : ("active" as const),
+          publishedAt: toDate(data.publishedAt),
+        };
+      });
+      // Newest first, and an undated one sorts first rather than last: it is
+      // the one that was just published.
+      rows.sort((a, b) => (b.publishedAt?.getTime() ?? Infinity) - (a.publishedAt?.getTime() ?? Infinity));
+      onChange(rows);
+    },
+    (error) => onError(error),
+  );
+}

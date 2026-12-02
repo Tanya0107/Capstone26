@@ -277,6 +277,27 @@ class TelemetryEvent(ApiModel):
     timestamp: Optional[datetime] = None
 
 
+
+# ------------------------------------------------- tutor transcript (D15, FR13)
+class TutorTurnRecord(ApiModel):
+    """One completed exchange, mirrored into tutorTurns (D15).
+
+    Unlike TelemetryEvent this deliberately carries text, so NFR5 does not
+    apply to it: a transcript without what was said is not a transcript.
+    What it must never carry is the exercise answer, which is why hintText
+    is the FR11 guarded output of the tutor and never the solution document.
+    """
+    turn_id: Optional[str] = None
+    student_key: str
+    assignment_key: str
+    exercise_key: str
+    student_message: str
+    hint_text: str
+    hint_level: int = 0
+    affective_state: AffectiveState = AffectiveState.unknown
+    tone: Literal["neutral", "encouraging", "energizing"] = "neutral"
+    created_at: Optional[datetime] = None
+
 # ------------------------------------------------- Firestore docs (Fig 4)
 # Mirrors of the stored document shapes used by core/firestore.py repos.
 # assigned_student_keys on module and exercise docs is denormalized at

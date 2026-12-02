@@ -90,6 +90,24 @@
           }
         }
       ]
+    },
+    {
+      "collectionGroup": "tutorTurns",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "studentKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "exerciseKey",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "ASCENDING"
+        }
+      ]
     }
   ],
   "fieldOverrides": []

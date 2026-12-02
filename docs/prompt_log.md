@@ -972,3 +972,279 @@ the student dashboard that `@next/next/no-assign-module-variable` forbids
 because it shadows the CommonJS `module` object. Fixed by renaming it. In
 this step `next lint` and `tsc --noEmit` both ran here at exit 0, so ESLint
 has now seen the Step 4.4 code as well as this step's.
+
+## Step 4.6 evidence, Socratic bot UI and the transcript mirror (2026-11-27)
+
+`evaluation/results/dev_runs/socratic_bot_demo.json`, 23 checks and 0
+failures, four real tutor turns against the emulator through the real
+workspace. Gates at the end of the step: `tsc --noEmit` 0, `next lint` 0,
+`next build` 0, rules 40 of 40, `pytest` 188 passed.
+
+### What the run shows
+
+The reveal passed through 4 distinct DOM states, at 47, 71, 94 and 102
+characters, over 1.98s, and the SSE wire read directly carried 8 token
+frames and 1 done frame. The typing indicator was seen on every turn. HSR
+went 0 to 1 to 2, one per question, and an empty send was refused without
+counting. Moving to the next exercise left the thread at 0 turns. A reload
+restored both turns of the current exercise, with `data-history` and the
+thread's own turn count agreeing at 2. Across the whole run, 4 completed
+turns produced exactly 4 documents.
+
+The leak guard was re-verified in four places at once: the canary planted in
+`exerciseSolutions.correctAnswer` appeared in none of the DOM, any response
+body read by the browser, the raw SSE wire, or the stored transcript. The
+last of those is new in this step and is the one that matters for storage:
+the guard runs before the mirror, so a blocked answer is absent from
+Firestore and not only from the screen.
+
+### The instrument was measuring nothing, which took two runs to find
+
+The first fixture gave the exercise authored Socratic hints.
+`question_generator.authored_hint` returns a stored hint at that level with
+no model call at all, so every hint in that run was teacher text passing
+through the ladder's plumbing, and the FR11 guard was never exercised on the
+only thing it guards, which is generated text. It also produced a single 24
+character frame, so there was no reveal to observe either. The tell was the
+hint arriving in English, which traced back to a fixture in
+`backend/tests/test_firestore_repo.py`. With `socraticHints: []` the model
+had to generate, and the adversarial demand then produced a real refusal
+followed by a redirect question.
+
+Two harness faults, neither a product fault. The wait after a send required
+the thread to grow by two turns, which an error path can never satisfy, so
+the first run spent 60s and learned nothing. It now also returns on
+`bot-error` and throws with its text, and the console errors and a DOM
+snapshot are recorded in `finally` rather than on the happy path, because
+the console is most useful exactly when the run threw. The second run then
+waited 30s for an `exercise-next` button to enable, which does not exist:
+Step 4.4's submit already advances the workspace.
+
+### A presentation defect, recorded as Q16 rather than fixed here
+
+The model's hint text contains Markdown emphasis markers and an emoji, and
+the component renders text literally, so a child sees the asterisks. The
+clean fix is the tutor prompt in `agents/tutoring`, which is Phase 3 code,
+and R2 keeps this step out of it. Rendering Markdown inside a child facing
+component would buy a sanitisation problem along with the formatting, and
+stripping the markers in the client would hide a prompt defect behind a
+cosmetic patch. Logged as Q16 with the recommendation.
+
+### The machine pathology is solved, and it was not Gatekeeper
+
+Phase 4 recorded several unexplained incidents: `next build` failing with
+`ETIMEDOUT` and errno -60, which is a network error code for a local file,
+`pytest` taking 52 minutes against CI's 52 seconds, a 15 minute uvicorn
+startup, and a 600s `tsc`. One cause explains all of them. The project sat
+on the Desktop with macOS Desktop and Documents syncing on, so the whole
+tree lived inside the iCloud file provider. A `sample` of a stalled uvicorn
+showed 2599 of 2601 samples blocked in `read(2)` under
+`_io_FileIO_readall_impl`, and a 2 MB shared library took 1.45s at 0% CPU,
+about 1.4 MB/s. The earlier attribution to a Gatekeeper and `syspolicyd`
+pathology was wrong and is withdrawn: those numbers are I/O, not
+verification, and the absence of `.icloud` placeholders only meant the files
+were materialized, not that they were local.
+
+With the user's approval the project moved to `~/Developer`. The move itself
+is worth recording, because the obvious way fails: `cp -a` of the whole tree
+ran for 33 hours of wall clock and then died, with every single failure being
+`fcopyfile failed: Operation timed out` and every single one inside
+`node_modules`. The provider cannot sustain tens of thousands of small file
+reads. What worked was copying only the project, 425 files including `.git`,
+both env files and the uncommitted work, with `rsync -a` excluding
+`node_modules`, `.venv`, `.next` and the caches, which finished in 0.16
+seconds, and then rebuilding the dependency trees at the destination from
+their lockfiles. The move was verified by object store rather than by eye:
+`git fsck` clean, equal HEAD, equal md5 of `for-each-ref`, equal md5 of
+`status --porcelain`, and a per file md5 of all six uncommitted files.
+
+One trap in that rebuild. `backend/requirements.txt` is unpinned, `>=`
+throughout, so recreating the venv from it would have silently re-resolved
+124 packages under a suite that passes 188 tests. A `pip freeze` was taken
+from the old venv first and the new one installed from that, and a second
+freeze afterwards was byte identical, so the dependency set is provably
+unchanged.
+
+The same measurements after the move, for the record: `pytest` 26s against 52
+minutes, `tsc` seconds against 600s, `npm ci` 796 packages in 13s, the
+emulator and the backend up immediately, the dev server ready in 2.1s, and
+`next build` finishing at all for the first time on this machine.
+
+## Step 5.1 evidence, test hardening (2026-11-28)
+
+Gates: `pytest` 189 passed with 0 skipped, rules 40 of 40, `tsc --noEmit` 0,
+`next lint` 0. All three CI jobs were also run locally in the exact shape the
+workflow now uses them, including the backend job inside
+`firebase emulators:exec`.
+
+### What was actually skipping, and why that mattered
+
+The step says to un-skip everything remaining. A survey found exactly one
+real skip marker in the whole repository, the emulator guard on
+`test_firestore_repo`, and no `.skip` or `.only` anywhere in the rules suite
+or the frontend. But that one marker was doing more damage than its count
+suggests: the backend CI job had no emulator, so **5 of 189 tests never ran
+in CI and the job reported green anyway**. The repository's only integration
+tests were the ones CI was quietly not running.
+
+Three things fix that, recorded as D24. The backend job now installs Java and
+the Firebase CLI and runs the suite inside `emulators:exec`. A new
+`REQUIRE_EMULATOR` variable, set by that job, turns a missing emulator into a
+failed run before collection rather than a green run full of skips.
+`pytest.ini` gained `-ra`, so a skip now prints its reason instead of being a
+digit in a summary line.
+
+All three states were measured rather than assumed. With the emulator up and
+the flag set: 189 passed, 0 skipped. With the flag set and
+`FIRESTORE_EMULATOR_HOST` pointed at a dead port: the run fails with exit 4
+and a message naming the port. With the flag unset and the same dead port:
+184 passed and 5 skipped, with all five reasons printed.
+
+A detail worth keeping: the probe reads `FIRESTORE_EMULATOR_HOST` rather than
+assuming localhost, because `emulators:exec` sets it to 127.0.0.1 in CI. A
+hardcoded probe would have disagreed with the client the code under test
+actually builds, and the guard would have fired against a perfectly healthy
+emulator.
+
+### The end to end test, and what it refuses to claim
+
+`backend/tests/test_e2e_teacher_to_student.py` is one test that walks a
+teacher's goals through to a completed unit, with real Firestore and faked
+models, which is the combination the guide asks for. Every other test in the
+suite fakes Firestore too, so this is the only place where the documents one
+layer writes are the documents the next layer reads. It checks R6 and the
+FR11 guard on the stored documents rather than on models, with a per run
+canary in the answer so "no answer reached the student" is a claim about this
+run's own data.
+
+Two limits are written into the test rather than left for a reader to
+discover. Publishing is a client side batch in the browser (D21), so there is
+no server function to call and the test writes those documents itself, which
+makes it a copy of client logic that can drift: if `review.publishModule`
+renames a field, this test keeps passing while the product breaks. The field
+names are independently pinned by what the security rules require, and the
+two files name each other. And the Admin SDK bypasses security rules, so this
+test cannot show that a student may read what they read. That is the rules
+suite's job and is deliberately not duplicated, because a test that appears
+to prove authorisation while bypassing it is worse than no test at all.
+
+### A deprecation that was a scheduled CI failure
+
+The first green run of the new test printed warnings from
+`google-cloud-firestore` about positional `where` arguments. Only tests used
+that form, app code did not, and `scripts/dev_latency_runs.py` already used
+the modern `filter=FieldFilter(...)`, so the fix was local and cheap. Worth
+recording because of what it implies: `requirements.txt` pins nothing, so a
+warning like that is a CI failure scheduled for whenever the library drops
+the old form, with no commit to blame. Logged as Q17 together with the fact
+that CI runs Python 3.12 while development runs 3.13.9. Pinning is the fix
+and is deliberately not done here, because the versions on hand were frozen
+under 3.13 and writing them into a file CI installs under 3.12 could break
+the one thing this step has to deliver.
+
+### An emulator habit worth changing
+
+The Firestore emulator keeps nothing when its process ends unless it is told
+to, so the Phase 3 dataset restored during Step 4.6 was gone again by the
+start of this step. Nothing was lost, since the backup is outside the
+repository, but the restore is manual each time. Starting it with
+`--import=<dir> --export-on-exit` would make the dev dataset survive a
+restart. Not done here, because the emulator command appears in the CI
+workflow, both PR descriptions and the run instructions, and changing it is a
+workflow decision rather than part of this step.
+
+## Step 5.2 evidence, analytics (2026-11-28)
+
+Gates: `pytest` 213 passed with 0 skipped, `tsc --noEmit` 0, `next lint` 0,
+rules 40 of 40. Acceptance in
+`evaluation/results/dev_runs/analytics_dashboard.json`, 14 checks against a
+synthetic fixture whose expected values are worked out by hand in the
+harness.
+
+### The formulas were underdetermined, and the repository decided them
+
+The step says to implement the metrics "per docstrings", and the docstrings
+are one line each. The definitions only become computable once the shape of
+the data is taken into account, and in two cases exactly one reading
+survives contact with it. Recorded as D25.
+
+A beat is one 15 second interval, so a median taken over beats would be 15
+for every student forever. ATT therefore has to be the median of *spells* of
+work, which means reassembling beats into spells, which is the only reading
+under which `IDLE_CUTOFF_SECONDS` has anything to do: idle produces no beat
+at all (D22 d), so a wide gap between beats is the only evidence that a
+child stopped. The fixture makes that visible rather than theoretical:
+student s02 accrued 45 active seconds in two spells separated by 185s, and
+their ATT is 22.5 and not 45.
+
+TCV could have been the wall clock between `startedAt` and `completedAt`,
+and that would report a child who starts on Monday and finishes on Tuesday
+as having spent a day solving one unit. Summing the beats is both the only
+idle-excluded time available and the honest number.
+
+### A null is not a zero, and the dashboard says so
+
+The skeleton typed these functions `-> float`, and returning 0.0 for "no
+telemetry" would have been the smaller change. It would also have merged the
+two students a teacher most needs to tell apart: the child who worked and
+asked for nothing, whose HSR is a real 0.0, and the child who never opened
+the unit, who has no HSR at all. The functions now return None,
+`StudentAnalyticsRow` already modelled that with optional fields, and the
+table prints a dash with a status of not started. The acceptance run checks
+both halves, including that the chart draws nothing at all where a value is
+missing.
+
+`ngs` is null in every row and will be until Step 5.6, because Hake's gain
+needs a pre test and a post test and no collection holds either. The screen
+carries a sentence saying so, which is R1 applied to a dashboard rather than
+to a document.
+
+### What the acceptance run shows
+
+A fixture of 10 heartbeats across 3 students, written in the browser's own
+shape with ISO string timestamps, through the real screen as a signed in
+teacher:
+
+| Student | ATT | TCV | HSR | Status |
+| --- | --- | --- | --- | --- |
+| s01 | 30 | 105 | 1.5 | finished |
+| s02 | 22.5 | null | 0 | working |
+| s03 | null | null | null | never started |
+
+Every one of those reproduced the hand computed value exactly. The summary
+counted 3 on the roster, 2 started, 1 completed and 1 with no data. The
+analytics response was searched for emails, name fields and exercise text
+with no hit (NFR5), while the Hebrew display names were nevertheless on
+screen, which is the browser side join working.
+
+### Two wrong assertions about the chart, and one harness bug
+
+One check failed three times and the product was right on every one of them.
+It is worth writing down because the thing I was wrong about turned out to
+matter for this step's whole subject.
+
+First I asserted the seconds chart would draw 3 bars for its 3 values. It
+reported 4, because recharts emits a `<g class="recharts-bar-rectangle">`
+for every data point in every series, including the student who has no TCV.
+So I changed the check to measure bounding boxes instead, expecting 4
+elements with 3 of them visible. That reported 3 and 3, which was the second
+wrong expectation: recharts puts a `<path>` inside that group only when
+there is a bar with height, so the count of paths had already excluded the
+missing value and there was no zero sized box to find.
+
+The measured behaviour, now asserted directly, is that the seconds chart has
+4 slots and 3 drawn paths, and the HSR chart has 2 slots and 1 drawn path.
+The HSR number is the interesting one: s02's HSR is a real 0.0, and a zero
+bar has no height, so it draws nothing at all, exactly like a missing value.
+That is ordinary bar chart behaviour rather than the chart hiding something,
+and it is unambiguous here only because students with no telemetry are left
+off the chart entirely, so inside the chart an absent bar can only mean zero.
+It is also the reason the table rather than the chart is the authority for
+exact values: there, 0.00 and a dash are plainly different, which is the
+distinction this entire step is built on.
+
+Separately, the first attempt to run the harness seeded no users. The wait
+loop checked Firestore on 8080 and the seeder needs the Auth emulator on
+9099, which was not up yet, so the run proceeded against an empty user
+table. Same class of mistake as the earlier waiting bugs in this project:
+waiting on a signal adjacent to the one that matters.

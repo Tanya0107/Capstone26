@@ -296,3 +296,25 @@ export interface TutorTurnResponse {
   affectiveState: AffectiveState;
   tone: "neutral" | "encouraging" | "energizing";
 }
+
+/**
+ * One mirrored exchange from the tutorTurns collection (D15, FR13).
+ * Mirror of TutorTurnRecord in schemas.py.
+ *
+ * Written only by the backend. The security rules refuse every client
+ * write, so this type is read only from the browser's point of view, and
+ * createdAt is a server timestamp rather than a client clock.
+ */
+export interface TutorTurnRecord {
+  turnId?: string;
+  studentKey: string;
+  assignmentKey: string;
+  exerciseKey: string;
+  studentMessage: string;
+  hintText: string;
+  hintLevel: number;
+  affectiveState: AffectiveState;
+  tone: "neutral" | "encouraging" | "energizing";
+  /** ISO 8601, empty while the server value has not landed yet. */
+  createdAt?: string;
+}

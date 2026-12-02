@@ -18,10 +18,37 @@ jobs:
           python-version: "3.12"
           cache: pip
           cache-dependency-path: backend/requirements.txt
+      # The Firestore emulator is a Java program driven by the Node CLI, so
+      # this job needs both even though it runs Python tests. Before Step 5.1
+      # it had neither, so every Firestore backed test skipped here and the
+      # job went green anyway. REQUIRE_EMULATOR below makes that failure mode
+      # impossible rather than merely unlikely.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: firebase/package-lock.json
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       - name: Install dependencies
         run: pip install -r requirements.txt
-      - name: Run tests
-        run: pytest
+      - name: Install the emulator CLI
+        working-directory: firebase
+        run: npm ci
+      - name: Run tests against the Firestore emulator
+        working-directory: firebase
+        env:
+          # Fails the run before collection if the emulator is missing, so a
+          # skipped integration test can never pass for a green one.
+          REQUIRE_EMULATOR: "1"
+          # Same project id the rules job and local development use, so the
+          # documents land where a developer would look for them.
+          FIREBASE_PROJECT_ID: demo-enrichment
+        run: >-
+          npx firebase emulators:exec --only firestore --project demo-enrichment
+          "cd ../backend && python -m pytest"
 
   rules:
     runs-on: ubuntu-latest

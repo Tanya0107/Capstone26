@@ -234,3 +234,102 @@ sequence restarts per session.
 The collection is written by students and read by teachers. A student cannot
 read even their own events, which is deliberate, and `firebase/rules.test.ts`
 pins it.
+
+## Step 4.6 post freeze notes (Socratic bot and the tutorTurns mirror)
+
+No endpoint was added or changed, so the OpenAPI freeze is untouched. Both
+tutor routes gained one side effect: a completed turn is mirrored into a new
+Firestore collection. `TutorTurnRecord` in `backend/app/core/schemas.py` and
+`TutorTurnRecord` in `frontend/src/types/models.ts` are the contract for that
+document and are the R5 pair.
+
+Document shape in `tutorTurns`, camelCase on the wire as everywhere else:
+
+| Field | Type | Notes |
+| --- | --- | --- |
+| `studentKey` | string | The owner. Equality filter on this is what makes a client query provable under the rules |
+| `assignmentKey` | string | So Phase 5 can group a transcript by assignment |
+| `exerciseKey` | string | The thread is per exercise, because a hint ladder does not carry across problems |
+| `studentMessage` | string | What the child asked, verbatim |
+| `hintText` | string | What the tutor answered, after the FR11 guard. Never the answer |
+| `hintLevel` | number | Ladder position the server chose, 1 is gentlest |
+| `affectiveState` | enum | Server inferred (FR12). The client never infers it |
+| `tone` | enum | neutral, encouraging or energizing |
+| `createdAt` | timestamp | Server clock, see D23 (b) for why this differs from a telemetry beat |
+
+Who writes it: the backend only, through the Admin SDK. The security rules
+refuse every client write, so a document in this collection is the server's
+own statement of what was said. Reads are allowed for the owning student and
+for any teacher.
+
+How to read it, for whoever writes the Phase 5 analytics. One document is one
+exchange, so a conversation is the documents for a `studentKey` and an
+`exerciseKey` ordered by `createdAt`, and the help request count for HSR
+still comes from `telemetryEvents.hsrcCount` and not from counting rows here.
+The two can disagree: a turn that failed before the model answered still
+counts as a help request and leaves no transcript row, and a mirror write
+that failed leaves a help request with no row either. Treat `tutorTurns` as
+what was said and `telemetryEvents` as what was asked for.
+
+The client query needs the `tutorTurns(studentKey, exerciseKey, createdAt)`
+composite index declared in `firebase/firestore.indexes.json`. The emulator
+builds indexes on demand, so the declaration is what makes it real.
+
+## Step 5.2 post freeze notes (analytics)
+
+No change to the contract's shape. `GET
+/api/analytics/assignment/{assignmentKey}` and `AssignmentAnalytics` were
+frozen in Phase 2 and the route was a stub, so this step filled it in
+without touching any path, schema, parameter or status code.
+
+`docs/openapi.phase2.json` was nevertheless re-exported, and it is worth
+saying why rather than letting a diff in a file named "frozen" look like
+drift. FastAPI serves a route's docstring as the endpoint description, and
+the frozen text for this endpoint was a TODO describing the work this step
+has now done, including a caching suggestion that was deliberately not
+taken. Leaving it in place would have meant serving a stale plan as
+documentation. A field by field comparison of the served spec against the
+frozen one found exactly one difference, that description, which is what
+`test_response_schema_snapshot` is for and what its own instructions
+prescribe for an intentional change. `models.ts` needed nothing, because no
+model changed (R5).
+
+What follows is what the values mean, because the nulls carry information
+that the types do not.
+
+**A null is not a zero.** Every metric field is optional, and null means no
+measurement exists, while 0 means a measured zero. The two cases a reader
+must keep apart:
+
+| Row | Meaning |
+| --- | --- |
+| `attSeconds: null`, `completed: false` | The student has no telemetry at all, so they never worked in the unit |
+| `hsr: 0` | The student worked and asked the tutor for nothing, which is a real result |
+| `tcvSeconds: null` with an `attSeconds` present | The student is working and has not finished, so time to solve does not exist yet |
+| `ngs: null` | Always, until the pilot. See below |
+
+**Every row the roster has.** The student list comes from the assignment's
+`assignedTo`, not from whoever has telemetry, so a student who never opened
+the unit still appears with nulls. That is deliberate: the child who has not
+started is the one a teacher most needs to see, and they exist in no other
+collection.
+
+**`ngs` is always null in Phase 5 Step 5.2.** Hake's normalized gain needs a
+pre test and a post test score and no collection in the Fig 4 schema holds
+either. They arrive with the pilot in Step 5.6. A zero here would be an
+invented learning gain, which R1 forbids.
+
+**No personal data crosses this endpoint (NFR5).** Rows are keyed by
+`studentKey` and carry numbers only. The dashboard joins display names in
+the browser from the `users` collection, which `firestore.rules` already
+lets a teacher read, so a name never travels through the backend.
+
+**Authorisation is any teacher, matching the rules.** `firestore.rules`
+already lets any teacher read `telemetryEvents` and `studentProgress`, so
+restricting this route to the assignment's own teacher would be stricter
+than the database underneath it and therefore cosmetic. Tightening it means
+tightening the rules in the same change.
+
+Not cached, deliberately, against the skeleton's own suggestion of 60s, and
+the event read is deliberately unlimited. See D25 for both, and for the
+formulas the numbers are computed with.
