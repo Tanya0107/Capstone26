@@ -16,6 +16,7 @@
 "use client";
 
 import { useId, useMemo, useState } from "react";
+import { subjectLabel } from "@/lib/subjects";
 import type { SubjectOption } from "@/types/models";
 import { strings } from "./strings";
 
@@ -157,7 +158,7 @@ export default function GoalsForm({
             <option value="">{strings.subjectPlaceholder}</option>
             {catalog.map((option) => (
               <option key={option.subject} value={option.subject}>
-                {option.subject}
+                {subjectLabel(option.subject)}
               </option>
             ))}
           </select>
