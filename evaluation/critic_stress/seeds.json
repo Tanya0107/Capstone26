@@ -1,5 +1,5 @@
 {
-  "about": "Seed units for the FR3 critic stress test (Step 5.4). A seed is a unit believed correct, into which exactly one flaw is planted per case. Exercise orders below are the orders after the loader renumbers every seed sequentially across its lessons (only the gold unit changes, it restarts at 1 in each lesson). A seed is validated only when its source says so: gold units by the reference_metadata rule in app/evaluation/scoring.py, DEV pipeline outputs never. Until every seed is validated the run is DEV and writes under results/dev_runs (R1).",
+  "about": "Seed units for the FR3 critic stress test (Step 5.4). A seed is a unit believed correct, into which exactly one flaw is planted per case. Exercise orders below are the orders after the loader renumbers every seed sequentially across its lessons (only the gold unit changes, it restarts at 1 in each lesson). A contested entry with issue_types contests only those flag types on that exercise, without them it contests every type. A seed is validated only when its source says so: gold units by the reference_metadata rule in app/evaluation/scoring.py, DEV pipeline outputs never. Until every seed is validated the run is DEV and writes under results/dev_runs (R1).",
   "seed_review": "Exercises were checked for correctness by the agent that drafted this file, not by a subject teacher. Math answers were recomputed by hand. Open ended answers were read for factual soundness. That review is what the exclude and contested lists record.",
   "seeds": [
     {
@@ -12,13 +12,29 @@
       "id": "dev_math_fractions_g5",
       "path": "results/dev_runs/math_fractions_g5.json",
       "exclude": [],
-      "contested": []
+      "contested": [
+        {
+          "order": 5,
+          "issue_types": [
+            "hallucinated_step"
+          ],
+          "reason": "Scaffold step 3 states (15/12), the unsimplified answer. Scaffold steps reach students unscreened, so a hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count."
+        }
+      ]
     },
     {
       "id": "dev_math_fractions_g5_iter3",
       "path": "results/dev_runs/math_fractions_g5.iter3.json",
       "exclude": [],
-      "contested": []
+      "contested": [
+        {
+          "order": 1,
+          "issue_types": [
+            "hallucinated_step"
+          ],
+          "reason": "Scaffold step 4 says convert 17/12, which is the answer in another notation. A hallucinated_step flag here is deserved. Found by the review time leak check (Q18). Other flag types on this exercise still count."
+        }
+      ]
     },
     {
       "id": "dev_math_percent_g6",

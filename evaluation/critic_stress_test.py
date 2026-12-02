@@ -19,7 +19,7 @@ Scoring, recorded in the results metadata so the numbers can be read:
   lenient detection  any flag of any type on the planted exercise
   blocked            the report came back approved False
   false positive     a flag of type T on an exercise that carries no plant
-                     and is not listed as contested in seeds.json
+                     and is not contested for T in seeds.json
   precision for T    strict detections of T over strict detections plus
                      false positives of T, across every case in scope
 Precision, recall and F1 are reported per flaw type, overall and per
@@ -101,7 +101,8 @@ class Seed:
     validated: bool
     lessons: list[LessonUnit]
     excluded: list[dict] = field(default_factory=list)
-    contested: dict[int, str] = field(default_factory=dict)
+    # order to {"reason", "issue_types"}, where issue_types None means all
+    contested: dict[int, dict] = field(default_factory=dict)
 
     @property
     def orders(self) -> list[int]:
@@ -113,6 +114,25 @@ class Seed:
                 if ex.order == order:
                     return ex
         raise KeyError(f"{self.id} has no exercise with order {order}")
+
+    def contests(self, order: int, issue_type: str) -> bool:
+        return contests(self.contested_list(), order, issue_type)
+
+    def contested_list(self) -> list[dict]:
+        return [
+            {"order": order, "issue_types": entry["issue_types"]}
+            for order, entry in sorted(self.contested.items())
+        ]
+
+
+def contests(contested: list[dict], order: int, issue_type: str) -> bool:
+    """Whether a flag of issue_type on order is contested. An entry with no
+    issue_types contests every type on that exercise."""
+    for entry in contested:
+        if entry["order"] == order:
+            types = entry.get("issue_types")
+            return types is None or issue_type in types
+    return False
 
 
 def _renumber(lessons: list[LessonUnit]) -> None:
@@ -153,7 +173,10 @@ def load_seed(entry: dict, base_dir: Path = EVAL_DIR) -> Seed:
         validated=is_gold and _is_validated(raw),
         lessons=lessons,
         excluded=excluded,
-        contested={item["order"]: item["reason"] for item in entry.get("contested", [])},
+        contested={
+            item["order"]: {"reason": item["reason"], "issue_types": item.get("issue_types")}
+            for item in entry.get("contested", [])
+        },
     )
     missing = (drop | set(seed.contested)) - set(range(1, 1 + _count(package)))
     if missing:
@@ -343,7 +366,7 @@ class Case:
             "operator": self.operator,
             "target_order": self.target_order,
             "exercise_orders": seed.orders,
-            "contested_orders": sorted(seed.contested),
+            "contested": seed.contested_list(),
             "description": self.description,
         }
 
@@ -373,7 +396,7 @@ def build_cases(seeds: dict[str, Seed], plants: list[dict], *, control_repeats: 
         if seed.subject_type != "quantitative":
             continue
         for order in seed.orders:
-            if order in seed.contested:
+            if seed.contests(order, "wrong_answer"):
                 continue
             original = seed.exercise(order).correct_answer
             for operator in NUMERIC_OPERATORS:
@@ -392,7 +415,7 @@ def build_cases(seeds: dict[str, Seed], plants: list[dict], *, control_repeats: 
         seed = seeds[plant["seed"]]
         if plant["flaw_type"] not in FLAW_TYPES:
             raise ValueError(f"{plant['id']}: unknown flaw_type {plant['flaw_type']}")
-        if plant["order"] in seed.contested:
+        if seed.contests(plant["order"], plant["flaw_type"]):
             raise ValueError(f"{plant['id']}: targets a contested exercise, detection would be confounded")
         cases.append(_case(seed, plant["flaw_type"], plant["operator"], plant["order"],
                            apply_plant(seed.lessons, plant), plant["id"], plant["why"]))
@@ -569,7 +592,22 @@ def _f1(precision: Optional[float], recall: Optional[float]) -> Optional[float]:
     return round(2 * precision * recall / (precision + recall), 4)
 
 
-def score(records: list[dict]) -> dict:
+def _record_contested(record: dict, contested_by_seed: Optional[dict[str, list[dict]]]) -> list[dict]:
+    """The contested list a record is scored under.
+
+    The current manifest wins when given, so a before and after pair is
+    scored under one definition even if seeds.json changed between runs.
+    Records from before per type contests carry contested_orders, which
+    contest every type.
+    """
+    if contested_by_seed is not None and record["seed_id"] in contested_by_seed:
+        return contested_by_seed[record["seed_id"]]
+    if "contested" in record:
+        return record["contested"]
+    return [{"order": order, "issue_types": None} for order in record.get("contested_orders", [])]
+
+
+def score(records: list[dict], contested_by_seed: Optional[dict[str, list[dict]]] = None) -> dict:
     """Aggregate case records into the metrics block of the results file."""
     scored = [record for record in records if not record.get("error")]
     scopes = {"overall": scored}
@@ -589,20 +627,24 @@ def score(records: list[dict]) -> dict:
         contested_flags = 0
         unanchored_flags = 0
         clean_exercises = 0
-        control_n = control_approved = control_flags = 0
+        control_n = control_approved = control_flags = control_clean = 0
 
         for record in group:
             flagged = {(issue["exercise_order"], issue["issue_type"]) for issue in record["issues"]}
             target = record["target_order"]
-            contested = set(record["contested_orders"])
+            contested = _record_contested(record, contested_by_seed)
+            fully_contested = {e["order"] for e in contested if e.get("issue_types") is None}
             orders = set(record["exercise_orders"])
-            clean_exercises += len(orders - contested - {target})
+            clean_exercises += len(orders - fully_contested - {target})
             flaw = record["flaw_type"]
 
             if flaw == CONTROL:
                 control_n += 1
                 control_approved += bool(record["approved"])
                 control_flags += len(flagged)
+                control_clean += not any(
+                    not contests(contested, order, itype) for order, itype in flagged
+                )
             else:
                 cases_n[flaw] += 1
                 types_on_target = {itype for order, itype in flagged if order == target}
@@ -618,7 +660,7 @@ def score(records: list[dict]) -> dict:
             for order, itype in sorted(flagged):
                 if order == target:
                     continue
-                if order in contested:
+                if contests(contested, order, itype):
                     contested_flags += 1
                 elif order not in orders:
                     unanchored_flags += 1
@@ -664,6 +706,9 @@ def score(records: list[dict]) -> dict:
                 "approved": control_approved,
                 "approval_rate": _ratio(control_approved, control_n),
                 "flags_per_control_unit": _ratio(control_flags, control_n),
+                # A control can be rejected for a defect the seed really has,
+                # listed as contested, so this is the false alarm measure
+                "without_uncontested_flags": control_clean,
             },
             "clean_exercises_reviewed": clean_exercises,
             "false_positives_per_clean_exercise": _ratio(sum(fp.values()), clean_exercises),
@@ -678,7 +723,7 @@ METHODOLOGY = {
     "strict_detection": "A flag whose issue_type equals the planted flaw type, on the planted exercise.",
     "lenient_detection": "Any flag of any type on the planted exercise.",
     "blocked_rate": "Share of planted cases where the report came back approved False, the outcome that sends a unit back to lesson design. Only wrong_answer, hallucinated_step and factual_error force rejection, so ambiguous_prompt and unsupported_claim can be detected without blocking.",
-    "false_positive": "A flag of type T on an exercise that has no plant and is not listed as contested in seeds.json. Flags on contested exercises and on orders that do not exist are counted separately.",
+    "false_positive": "A flag of type T on an exercise that has no plant and is not contested for T in seeds.json. Flags on contested exercises and on orders that do not exist are counted separately. Every run is scored under the current seeds.json, so a before and after pair shares one definition.",
     "precision": "Strict detections of T over strict detections of T plus false positives of T, across every scored case in scope, controls included.",
     "numeric_mutations": "Generated from seed answers that are bare numbers, the first value mutated: off_by_one adds one unit at the answer's finest place, sign_flip negates, magnitude multiplies by ten.",
     "authored_plants": "critic_stress/planted_flaws.json, each with a why note. Drafted by the coding agent, pending team review.",
@@ -690,9 +735,45 @@ METHODOLOGY = {
 }
 
 
+def replay_leak_check(records: list[dict], cases: dict[str, Case]) -> list[dict]:
+    """Add the critic's deterministic leak check to records made without it.
+
+    The check reads only the unit, never a model, so applying it to the
+    case content gives exactly what the current critic would add on top of
+    the same model output. It lets a code change be measured on a recorded
+    run without paying for the model calls again. Mirrors
+    CriticAgent._leak_issues and merge_issues, which the tests hold equal.
+    """
+    from app.agents.pipeline.critic_agent import CriticAgent, merge_issues
+    from app.core.schemas import CriticIssue, CriticReport
+
+    replayed = []
+    for record in records:
+        record = copy.deepcopy(record)
+        if record.get("error"):
+            replayed.append(record)
+            continue
+        report = CriticReport(
+            approved=bool(record["approved"]),
+            issues=[CriticIssue(**issue) for issue in record["issues"]],
+        )
+        exercises = [ex for lesson in cases[record["case_id"]].lessons for ex in lesson.exercises]
+        merge_issues(report, CriticAgent._leak_issues(exercises))
+        if any(issue.issue_type == "hallucinated_step" for issue in report.issues):
+            report.approved = False
+        record["approved"] = report.approved
+        record["issues"] = [
+            {"exercise_order": i.exercise_order, "issue_type": i.issue_type, "detail": i.detail}
+            for i in report.issues
+        ]
+        record["replayed_leak_check"] = True
+        replayed.append(record)
+    return replayed
+
+
 def build_results(records: list[dict], seeds: dict[str, Seed], *, final: bool,
                   model_name: str, cases_file: Path) -> dict:
-    scored = score(records)
+    scored = score(records, {seed.id: seed.contested_list() for seed in seeds.values()})
     errors = [{"case_id": r["case_id"], "error": r["error"]} for r in records if r.get("error")]
     input_tokens = sum(r.get("usage", {}).get("input_tokens", 0) for r in records)
     output_tokens = sum(r.get("usage", {}).get("output_tokens", 0) for r in records)
@@ -725,7 +806,10 @@ def build_results(records: list[dict], seeds: dict[str, Seed], *, final: bool,
                 "validated": seed.validated,
                 "exercise_orders": seed.orders,
                 "excluded": seed.excluded,
-                "contested": [{"order": o, "reason": r} for o, r in sorted(seed.contested.items())],
+                "contested": [
+                    {"order": order, "reason": entry["reason"], "issue_types": entry["issue_types"]}
+                    for order, entry in sorted(seed.contested.items())
+                ],
             }
             for seed in seeds.values()
         ],
@@ -738,9 +822,12 @@ def build_results(records: list[dict], seeds: dict[str, Seed], *, final: bool,
 
 
 # --------------------------------------------------------------------- CLI
-def output_paths(final: bool) -> tuple[Path, Path]:
+def output_paths(final: bool, label: Optional[str] = None) -> tuple[Path, Path]:
+    """A label keeps a run beside the others, for example the baseline the
+    Q18 critic changes are measured against."""
     directory = RESULTS_DIR if final else DEV_DIR
-    return directory / "critic_stress.json", directory / "critic_stress_cases.jsonl"
+    stem = f"critic_stress_{label}" if label else "critic_stress"
+    return directory / f"{stem}.json", directory / f"{stem}_cases.jsonl"
 
 
 def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
@@ -752,9 +839,12 @@ def parse_args(argv: Optional[list[str]] = None) -> argparse.Namespace:
     parser.add_argument("--rng-seed", type=int, default=0)
     parser.add_argument("--control-repeats", type=int, default=2)
     parser.add_argument("--concurrency", type=int, default=4)
-    parser.add_argument("--resume", action="store_true", help="skip cases already in the cases file")
+    parser.add_argument("--resume", action="store_true", help="skip cases already recorded without an error")
     parser.add_argument("--rescore", action="store_true", help="rebuild the results file from recorded cases only")
     parser.add_argument("--final", action="store_true", help="write results/critic_stress.json, needs every seed validated")
+    parser.add_argument("--label", help="name the run, files become critic_stress_LABEL.json and _cases.jsonl")
+    parser.add_argument("--replay-leak-check", action="store_true",
+                        help="with --rescore, add the deterministic leak check to the recorded run offline")
     return parser.parse_args(argv)
 
 
@@ -777,7 +867,11 @@ def main(argv: Optional[list[str]] = None) -> int:
             f"--final refused, these seeds are not teacher validated: {unvalidated}. "
             "Results stay DEV until they are (R1)."
         )
-    results_file, cases_file = output_paths(args.final)
+    if args.replay_leak_check and not args.rescore:
+        raise SystemExit("--replay-leak-check only rescores a recorded run, add --rescore")
+    if args.label and not re.fullmatch(r"[a-z0-9_]+", args.label):
+        raise SystemExit("--label takes lowercase letters, digits and underscores")
+    results_file, cases_file = output_paths(args.final, args.label)
 
     counts: dict[str, int] = defaultdict(int)
     for case in selected:
@@ -799,7 +893,10 @@ def main(argv: Optional[list[str]] = None) -> int:
     if not args.rescore:
         if not settings.openai_api_key:
             raise SystemExit("Set OPENAI_API_KEY in backend/.env first")
-        done = {record["case_id"] for record in read_records(cases_file)} if args.resume else set()
+        # An errored case was never scored, so resuming runs it again
+        done = {
+            record["case_id"] for record in read_records(cases_file) if not record.get("error")
+        } if args.resume else set()
         pending = [case for case in selected if case.case_id not in done]
         if done:
             print(f"Resuming, {len(selected) - len(pending)} already recorded, {len(pending)} to run")
@@ -808,8 +905,17 @@ def main(argv: Optional[list[str]] = None) -> int:
 
     selected_ids = {case.case_id for case in selected}
     records = [record for record in read_records(cases_file) if record["case_id"] in selected_ids]
+    if args.replay_leak_check:
+        records = replay_leak_check(records, {case.case_id: case for case in selected})
+        results_file = results_file.with_name(results_file.stem + "_plus_leak_check.json")
     results = build_results(records, seeds, final=args.final, model_name=model_name,
                             cases_file=cases_file)
+    if args.replay_leak_check:
+        results["replayed_leak_check"] = (
+            "Model output is the recorded run unchanged. The deterministic leak "
+            "check (app/agents/pipeline/hint_audit.py) was applied offline to "
+            "each case's content, which is exactly what the critic now adds."
+        )
     results_file.write_text(json.dumps(results, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     print(f"Wrote {results_file} ({len(records)} cases, "
           f"estimated cost ${results['usage']['estimated_cost_usd']})")

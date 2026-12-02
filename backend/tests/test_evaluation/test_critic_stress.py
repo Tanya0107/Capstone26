@@ -95,7 +95,7 @@ def test_every_plant_applies_to_a_clean_target(seeds, plants):
         seed = seeds[plant["seed"]]
         assert plant["flaw_type"] in stress.FLAW_TYPES, plant["id"]
         assert plant["order"] in seed.orders, plant["id"]
-        assert plant["order"] not in seed.contested, plant["id"]
+        assert not seed.contests(plant["order"], plant["flaw_type"]), plant["id"]
         assert plant["why"].strip(), plant["id"]
         stress.apply_plant(seed.lessons, plant)
 
@@ -152,7 +152,10 @@ def _record(case_id, flaw, target, issues, approved, *, stype="quantitative",
     return {
         "case_id": case_id, "seed_id": "s", "subject": "math", "subject_type": stype,
         "flaw_type": flaw, "operator": operator, "target_order": target,
-        "exercise_orders": list(orders), "contested_orders": list(contested),
+        "exercise_orders": list(orders),
+        "contested": [
+            c if isinstance(c, dict) else {"order": c, "issue_types": None} for c in contested
+        ],
         "approved": approved, "error": None,
         "issues": [{"exercise_order": o, "issue_type": t, "detail": "d"} for o, t in issues],
     }
@@ -184,6 +187,7 @@ def test_score_matches_hand_computed_figures():
     assert wa["flagged_on_target_as_other_type"] == {"hallucinated_step": 1}
     assert metrics["controls"] == {
         "cases": 1, "approved": 0, "approval_rate": 0.0, "flags_per_control_unit": 1.0,
+        "without_uncontested_flags": 1,
     }
     assert metrics["flags_on_contested_exercises"] == 1
     # Clean exercises: 2 + 2 + 2 from the planted cases, 2 from the control
@@ -285,3 +289,87 @@ async def test_usage_meter_sums_every_attempt():
 def test_final_refuses_unvalidated_seeds():
     with pytest.raises(SystemExit, match="not teacher validated"):
         stress.main(["--final", "--dry-run"])
+
+
+def test_contest_limited_to_named_types():
+    """A per type contest hides only those types. Exercise 2 is contested
+    for hallucinated_step, so that flag is not a false positive, but a
+    wrong_answer on the same exercise still is."""
+    contested = ({"order": 2, "issue_types": ["hallucinated_step"]},)
+    records = [
+        _record("c", "control", None, [(2, "hallucinated_step"), (2, "wrong_answer")], False,
+                contested=contested),
+    ]
+    metrics = stress.score(records)["metrics"]["overall"]
+    assert metrics["flags_on_contested_exercises"] == 1
+    assert metrics["per_flaw_type"]["wrong_answer"]["false_positives"] == 1
+    assert metrics["per_flaw_type"]["hallucinated_step"]["false_positives"] == 0
+    assert metrics["controls"]["without_uncontested_flags"] == 0
+    # A partly contested exercise still counts as clean for the other types
+    assert metrics["clean_exercises_reviewed"] == 3
+
+
+def test_current_manifest_overrides_recorded_contests():
+    """A before and after pair is scored under one definition: the
+    manifest passed in wins over whatever the record carried."""
+    record = _record("c", "control", None, [(2, "hallucinated_step")], False)
+    assert stress.score([record])["metrics"]["overall"]["per_flaw_type"][
+        "hallucinated_step"]["false_positives"] == 1
+    override = {"s": [{"order": 2, "issue_types": ["hallucinated_step"]}]}
+    assert stress.score([record], override)["metrics"]["overall"]["per_flaw_type"][
+        "hallucinated_step"]["false_positives"] == 0
+
+
+def test_records_from_before_per_type_contests_still_score():
+    record = _record("c", "control", None, [(2, "wrong_answer")], False)
+    del record["contested"]
+    record["contested_orders"] = [2]
+    assert stress.score([record])["metrics"]["overall"]["flags_on_contested_exercises"] == 1
+
+
+def test_seed_contests_respect_issue_types(seeds):
+    seed = seeds["dev_math_fractions_g5"]
+    assert seed.contests(5, "hallucinated_step")
+    assert not seed.contests(5, "wrong_answer")
+    # So the numeric wrong answers on exercise 5 are still built
+    cases = stress.build_cases(seeds, [], control_repeats=0)
+    assert any(c.case_id == "dev_math_fractions_g5:wrong_answer:off_by_one:ex5" for c in cases)
+
+
+def test_labelled_runs_get_their_own_files():
+    results, cases = stress.output_paths(False, "baseline")
+    assert results.name == "critic_stress_baseline.json"
+    assert cases.name == "critic_stress_baseline_cases.jsonl"
+    with pytest.raises(SystemExit, match="--label"):
+        stress.main(["--label", "Bad Label", "--dry-run"])
+
+
+async def test_replayed_leak_check_matches_the_live_critic(seeds, plants):
+    """The offline replay must add exactly what CriticAgent adds for the
+    same model output, or a replayed figure would not describe the critic.
+    Runs the real agent with a fake model on the leak plant and compares."""
+    from app.agents.pipeline.critic_agent import CriticAgent
+    from app.core.llm import ResilientChatModel
+    from tests.conftest import FakeChatModel
+
+    case = next(c for c in stress.build_cases(seeds, plants) if c.case_id.endswith("hs_leak_frac_2"))
+    seed = seeds[case.seed_id]
+    answers = {
+        "answers": [
+            {"exercise_order": ex.order, "answer": ex.correct_answer, "steps": []}
+            for lesson in case.lessons for ex in lesson.exercises
+        ]
+    }
+    clean = json.dumps({"approved": True, "issues": []})
+
+    def make():
+        model = ResilientChatModel(FakeChatModel([json.dumps(answers), clean]), backoff_base_s=0.001)
+        return CriticAgent(model=model), None
+
+    live = await stress.run_case(case, seed, make, "fake")
+    recorded = {**live, "approved": True, "issues": []}
+    replayed = stress.replay_leak_check([recorded], {case.case_id: case})[0]
+    assert replayed["issues"] == live["issues"]
+    assert replayed["approved"] == live["approved"] is False
+    # Both the plant on exercise 2 and the seed's own leak on exercise 5
+    assert {i["exercise_order"] for i in live["issues"]} == {2, 5}

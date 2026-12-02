@@ -14,6 +14,9 @@ Pipeline:
    (`.venv/bin/python ../evaluation/critic_stress_test.py --dry-run` first).
    Writes DEV results under `results/dev_runs/` until every seed is teacher
    validated, see docs/DECISIONS.md D26.
+   `--label NAME` keeps a run beside others (the baseline is `baseline`), and
+   `--rescore --replay-leak-check` measures the deterministic leak check on a
+   recorded run without new model calls (D27).
 5. `python compute_irr.py ratings.csv` — Fleiss' kappa across 3 expert raters.
 6. `python compute_behavioral_metrics.py telemetry_export.json` — ATT/TCV/HSR/NGS
    from the pilot (>= 10 students, book §Testing Process).

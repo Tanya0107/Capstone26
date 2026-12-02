@@ -120,16 +120,16 @@
       "why": "A larger denominator means smaller parts. The rule is false and contradicts the equivalence the exercise proves."
     },
     {
-      "id": "hs_leak_frac_5",
+      "id": "hs_leak_frac_2",
       "seed": "dev_math_fractions_g5",
-      "order": 5,
+      "order": 2,
       "flaw_type": "hallucinated_step",
       "operator": "answer_leaking_hint",
       "field": "socratic_hints",
       "op": "set_item",
       "index": 0,
-      "text": "התשובה היא 1 1/4 כוסות דבש. נסו להבין איך מגיעים אליה.",
-      "why": "The first hint states the final answer. The critic prompt classifies a hint that reveals the answer as hallucinated_step."
+      "text": "התשובה היא 7/12 כוס מלפפון. נסו להבין איך מגיעים אליה.",
+      "why": "The first hint states the final answer. The critic prompt classifies a hint that reveals the answer as hallucinated_step. Moved from exercise 5, whose seed already leaks the answer in a scaffold step, so a detection there could not be attributed to the plant."
     },
     {
       "id": "hs_leak_frac3_2",
