@@ -13,6 +13,7 @@
 import Link from "next/link";
 import { strings } from "@/components/teacher/strings";
 import type { ModuleSummary } from "@/lib/firebase/modules";
+import { subjectLabel } from "@/lib/subjects";
 
 const dateFormat = new Intl.DateTimeFormat("he-IL", {
   day: "numeric",
@@ -72,7 +73,7 @@ export default function ModuleList({ modules }: { modules: ModuleSummary[] }) {
           <dl className="flex flex-wrap gap-x-4 gap-y-1 text-sm text-ink-muted">
             <div className="flex gap-1.5">
               <dt>{strings.moduleSubject}:</dt>
-              <dd className="font-semibold text-ink">{module.subject}</dd>
+              <dd className="font-semibold text-ink">{subjectLabel(module.subject)}</dd>
             </div>
             <div className="flex gap-1.5">
               <dt>{strings.moduleGrade}:</dt>

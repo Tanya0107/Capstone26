@@ -31,6 +31,8 @@ import {
   type ReviewModule,
 } from "@/lib/firebase/review";
 import { useAuth } from "@/lib/hooks/useAuth";
+import { subjectLabel } from "@/lib/subjects";
+import { withoutRuleLines } from "@/lib/text";
 import type { User } from "@/types/models";
 
 type Phase = "loading" | "ready" | "saving" | "failed";
@@ -270,7 +272,7 @@ export default function ReviewDashboardPage({ params }: { params: { moduleId: st
         <dl className="flex flex-wrap gap-x-6 gap-y-1 text-sm text-ink-muted">
           <div className="flex gap-1.5">
             <dt>{strings.moduleSubject}:</dt>
-            <dd className="font-semibold text-ink">{moduleDoc.subject}</dd>
+            <dd className="font-semibold text-ink">{subjectLabel(moduleDoc.subject)}</dd>
           </div>
           <div className="flex gap-1.5">
             <dt>{strings.moduleGrade}:</dt>
@@ -292,7 +294,7 @@ export default function ReviewDashboardPage({ params }: { params: { moduleId: st
       {moduleDoc.summary && (
         <section className="rounded-card border border-line bg-surface p-4">
           <h2 className="text-sm font-semibold text-ink">{strings.moduleSummaryLabel}</h2>
-          <p className="mt-1 text-ink-muted">{moduleDoc.summary}</p>
+          <p className="mt-1 whitespace-pre-line text-ink-muted">{moduleDoc.summary}</p>
         </section>
       )}
 
@@ -323,7 +325,10 @@ export default function ReviewDashboardPage({ params }: { params: { moduleId: st
             <section className="rounded-card border border-line bg-surface p-4">
               <h2 className="text-sm font-semibold text-ink">{strings.assessmentLabel}</h2>
               <h3 className="mt-2 text-sm font-semibold text-ink">{strings.assessmentRubric}</h3>
-              <p className="text-ink-muted">{moduleDoc.assessment.rubric}</p>
+              {/* pre-line keeps the rubric's levels on their own lines */}
+              <p className="whitespace-pre-line text-ink-muted" data-testid="review-rubric">
+                {withoutRuleLines(moduleDoc.assessment.rubric)}
+              </p>
               <h3 className="mt-2 text-sm font-semibold text-ink">
                 {strings.assessmentDiagnostics}
               </h3>

@@ -102,20 +102,5 @@ export const strings = {
   botHintLevel: "רמז",
 } as const;
 
-/**
- * Subject keys are stored in English because the critic strategy map keys on
- * them (D8). A child should not meet an internal key, so they are labelled
- * here, with the key itself as the fallback for a subject added to the
- * backend before this map catches up.
- */
-export const subjectLabels: Record<string, string> = {
-  math: "מתמטיקה",
-  physics: "פיזיקה",
-  science: "מדעים",
-  history: "היסטוריה",
-  literature: "ספרות",
-};
-
-export function subjectLabel(subject: string): string {
-  return subjectLabels[subject] ?? subject;
-}
+// Shared with the teacher screens, see lib/subjects.ts
+export { subjectLabel, subjectLabels } from "@/lib/subjects";
