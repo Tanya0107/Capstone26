@@ -1,0 +1,15 @@
+# What `gcloud run deploy --source .` uploads to Cloud Build (D29). Only the
+# backend image inputs, so backend/.env and the frontend never leave the
+# machine. Same syntax as .gitignore.
+/*
+!/Dockerfile
+!/.dockerignore
+!/backend/
+/backend/*
+!/backend/requirements.lock
+!/backend/app/
+!/evaluation/
+/evaluation/*
+!/evaluation/gold_standard/
+__pycache__/
+*.pyc

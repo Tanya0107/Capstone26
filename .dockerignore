@@ -1,0 +1,8 @@
+# Only what the Dockerfile copies reaches the build. Everything else,
+# including backend/.env and every node_modules folder, stays out.
+*
+!backend/requirements.lock
+!backend/app
+!evaluation/gold_standard
+**/__pycache__
+**/*.pyc
