@@ -46,16 +46,22 @@ team gets an account until they are.
 
 ## 1. Code to add first [Claude]
 
-- [ ] **Pin the backend dependencies (Q17).** A cloud build resolves
-  `requirements.txt` fresh every time. Unpinned `>=` versions mean the
-  deployed backend can differ from the one tested.
-- [ ] **A backend `Dockerfile` at the repository root, with a
-  `.dockerignore`.** It must be built from the root rather than from
+- [x] **Pin the backend dependencies (D30).** `backend/requirements.lock`
+  holds the exact tested versions, and CI, the image and local venvs install
+  from it on Python 3.13. The first CI run on 3.13 happens on the next push.
+- [x] **A backend `Dockerfile` at the repository root, with `.dockerignore`
+  and `.gcloudignore`.** It is built from the root rather than from
   `backend/`, because the backend reads the gold standard units through a
   path three folders up (`backend/app/core/memory_bank.py:58`,
-  `backend/app/evaluation/scoring.py:61`). An image of `backend/` alone loses
-  the cold start exemplars and the ROUGE-L reference without any error.
-- [ ] **`frontend/apphosting.yaml`** with the environment in step 5.
+  `backend/app/evaluation/scoring.py:61`). An image of `backend/` alone would
+  lose the cold start exemplars and the ROUGE-L reference without any error.
+  `.gcloudignore` limits the upload to the image inputs, so `backend/.env`
+  never leaves the machine. Not yet built for real: there is no Docker on the
+  development machine, so the first build is the one Cloud Build runs in
+  step 4. The layout itself was checked by running the backend from a copy of
+  exactly the files the image receives.
+- [x] **`frontend/apphosting.yaml`** with the environment in step 5. Its
+  `REPLACE_` values are filled in once the project exists.
 - [ ] **A provisioning script for real accounts, after Q5 is decided.** It
   sets the `role` and `schoolKey` custom claims and writes the `users` and
   `schools` documents, the same shape `seed_users.py` writes in the emulator.
@@ -171,7 +177,8 @@ gigabytes, or it will stall after each generation.
 - [ ] **[You]** Firebase console, **App Hosting**, create a backend.
   Connect the GitHub repository, root directory `frontend`, live branch
   `main`, region `europe-west4`.
-- [ ] **[Claude]** `frontend/apphosting.yaml` sets the environment. The
+- [ ] **[Either]** Fill in the `REPLACE_` values in `frontend/apphosting.yaml`
+  and merge to `main`. The
   `NEXT_PUBLIC_` values are compiled into the pages at build time, so
   changing one needs a new rollout, not just a restart.
 
