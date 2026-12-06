@@ -20,4 +20,8 @@ Pipeline:
 5. `python compute_irr.py ratings.csv` — Fleiss' kappa across 3 expert raters.
 6. `python compute_behavioral_metrics.py telemetry_export.json` — ATT/TCV/HSR/NGS
    from the pilot (>= 10 students, book §Testing Process).
-7. `python report.py` — single results.json + pass/fail table vs thresholds.
+7. `report.py` (Step 5.8). Run from `backend/` as `.venv/bin/python ../evaluation/report.py`.
+   Writes `results/report.json` and `results/report.md`: every target as met, not met,
+   partially met, pending or invalid, with its evidence file. It reads only FINAL files in
+   `results/` that state a methodology, never `results/dev_runs/`. The file contract every
+   compute script must write is in its docstring (D31).
