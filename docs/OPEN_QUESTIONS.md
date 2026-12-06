@@ -1,7 +1,7 @@
 # Open Questions
 
 Resolved questions moved to docs/DECISIONS.md (Q1 to Q4 are now D1 to D6,
-Q10 to Q12 are now D12 to D14, Q6 and Q7 are now D15 and D16).
+Q10 to Q12 are now D12 to D14, Q6 and Q7 are now D15 and D16, Q9 is now D29).
 
 Q5 (blocks pilot) - Account provisioning. How are the pilot teacher and the
 10 or more student accounts created? Seed script proposal in Phase 2, Step 2.5
@@ -10,9 +10,6 @@ is the dev default.
 Q8 (blocks Phase 5, Step 5.3) - Gold standard authorship. Who writes and
 validates the 5 reference units in Hebrew, and in what timeframe? Critical
 path for the BERTScore, ROUGE and BLEU targets.
-
-Q9 (Phase 5) - Deployment target. Local demo only, or deployed (for example
-Vercel plus Cloud Run)? Affects the NFR6 uptime measurement methodology.
 
 Q14 (found in Step 4.4, blocks nothing in Phase 4, affects FR8 and the
 pilot) - Answer text has no server side home. The book Fig 4 schema has no
