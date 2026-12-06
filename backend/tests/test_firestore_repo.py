@@ -7,8 +7,8 @@ local and rules-job concern.
 import pytest
 
 # FieldFilter rather than positional where arguments. The positional form
-# is deprecated and warns on every call, and requirements.txt is unpinned,
-# so the warning is a scheduled CI failure. scripts/dev_latency_runs.py
+# is deprecated and warns on every call, so it would break the next time
+# requirements.lock moves google-cloud-firestore forward. scripts/dev_latency_runs.py
 # already uses this form (Step 5.1).
 from google.cloud.firestore_v1.base_query import FieldFilter
 

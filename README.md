@@ -24,8 +24,8 @@ BUILD_GUIDE.md  Step-by-step build plan for an AI coding agent (start here)
 ## Quick start (after Phase 1 of BUILD_GUIDE.md)
 ```bash
 # Backend
-cd backend && python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+cd backend && python3.13 -m venv .venv && source .venv/bin/activate
+pip install -r requirements.lock
 uvicorn app.main:app --reload --port 8000
 
 # Frontend

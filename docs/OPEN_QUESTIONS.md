@@ -1,7 +1,7 @@
 # Open Questions
 
 Resolved questions moved to docs/DECISIONS.md (Q1 to Q4 are now D1 to D6,
-Q10 to Q12 are now D12 to D14, Q6 and Q7 are now D15 and D16, Q9 is now D29).
+Q10 to Q12 are now D12 to D14, Q6 and Q7 are now D15 and D16, Q9 is now D29, Q17 is now D30).
 
 Q5 (blocks pilot) - Account provisioning. How are the pilot teacher and the
 10 or more student accounts created? Seed script proposal in Phase 2, Step 2.5
@@ -79,29 +79,6 @@ problem at the same time. Stripping the markers in the client is a third
 option and is the one that hides a prompt defect behind a cosmetic patch.
 Recommendation is the prompt, folded into the next Phase 3 touch or Step 5.1,
 and a note in the demo script until then so nobody is surprised live.
-
-Q17 (found in Step 5.1, affects every future CI run) - The backend's
-dependencies are not pinned and CI's Python is not the development Python.
-`backend/requirements.txt` uses `>=` for all 20 or so direct dependencies, so
-every CI run resolves whatever is newest that day and a green run proves
-nothing about tomorrow's. This is not theoretical: this step found and fixed
-a deprecation warning from `google-cloud-firestore` about positional `where`
-arguments, which is exactly the kind of thing that becomes an error in a
-minor release and breaks CI with no commit to blame. CI also runs Python 3.12
-while the local venv is 3.13.9, so the two can disagree about wheels and
-about behaviour.
-
-Fixing it properly means pinning, and pinning is why this is a question
-rather than a change. The exact versions on hand were frozen from a 3.13
-interpreter, so writing them into a file that CI installs under 3.12 could
-break the very thing Step 5.1 exists to deliver, and nobody can verify that
-without running CI and iterating. The options are to pin from a 3.12
-resolution produced in CI and commit the result, to align CI onto 3.13 first
-and then pin, or to accept the drift for the pilot and say so. A pinned
-`requirements.lock` taken from the current working set is kept outside the
-repository at
-`/Users/tanyanoritsin/Developer/Capstone26/emulator-backups/pip-freeze-pre-move.txt`
-so the current working versions are at least recoverable.
 
 Q18 (found in Step 5.4, blocks nothing, affects FR3 and the defense) -
 The critic finds wrong answers and little else. PARTLY RESOLVED, see

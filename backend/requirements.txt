@@ -1,3 +1,7 @@
+# Direct dependencies and the ranges they may move in. Nothing installs
+# from this file directly: requirements.lock holds the exact tested
+# versions (D30). Edit here, then regenerate the lock as its header says.
+
 # --- Web framework ---
 fastapi>=0.115
 uvicorn[standard]>=0.30

@@ -51,7 +51,7 @@ Open questions Q5–Q9 live in `docs/OPEN_QUESTIONS.md`; resolved decisions live
 **Actions**
 1. Verify: Node ≥ 20, Python ≥ 3.11, `firebase-tools` CLI (`npm i -g firebase-tools`), Java ≥ 17 (required by the Firestore emulator), git.
 2. `cd frontend && npm install` — must complete cleanly.
-3. `cd backend && python -m venv .venv && source .venv/bin/activate && pip install -r requirements.txt`.
+3. `cd backend && python3.13 -m venv .venv && source .venv/bin/activate && pip install -r requirements.lock`.
    *Note:* `bert-score` pulls torch; if the environment is CPU-only/slow, install it lazily in Phase 5 instead — comment it out now and record that in the commit.
 4. `firebase emulators:start` from `firebase/` — Auth on :9099, Firestore on :8080, UI on :4000.
 
