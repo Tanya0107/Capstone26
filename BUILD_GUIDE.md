@@ -277,7 +277,7 @@ Prepare the expert rubric packet — raters must be competent in the subject the
 **Acceptance:** `results/behavioral.json`, SUS scores recorded; consent/anonymization checklist (NFR5) signed off by the advisor.
 
 ### Step 5.7 — Load & availability (NFR2, NFR6) *(Q9 for methodology)*
-Locust/k6 script simulating school-hour load; capture generation p95 latency and `/healthz` uptime over the window.
+Locust/k6 script simulating school-hour load; capture generation p95 latency and `/health` uptime over the window (`/healthz` is reserved on Cloud Run, see docs/DEPLOYMENT.md).
 **Acceptance:** `results/load_test.json`; NFR verdicts written with methodology.
 
 ### Step 5.8 — Final report assembly

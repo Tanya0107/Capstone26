@@ -10,7 +10,8 @@ Auth: `Authorization: Bearer <Firebase ID token>` on every route (NFR4).
 | POST | /api/tutor/turn/stream | student | TutorTurnRequest | SSE token stream | NFR8 |
 | POST | /api/feedback/edits | teacher | TeacherEditRecord | {semantic_distance, stored} | FR6 |
 | GET | /api/analytics/assignment/{key} | teacher | — | aggregated metrics JSON | FR8, FR13 |
-| GET | /healthz | — | — | {status} | NFR6 |
+| GET | /health | — | — | {status} | NFR6 |
+| GET | /healthz | — | — | {status} | local only, Cloud Run answers it itself |
 
 Errors: 401 no/invalid token · 403 wrong role · 422 schema violation ·
 504 generation budget exceeded (frontend must degrade gracefully — NFR7).

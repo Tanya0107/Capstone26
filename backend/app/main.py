@@ -76,7 +76,13 @@ async def generation_timeout_handler(request: Request, exc: GenerationTimeoutErr
     )
 
 
+@app.get("/health")
 @app.get("/healthz")
 async def healthz() -> dict:
-    """Liveness probe (used by NFR6 uptime monitoring during load tests)."""
+    """Liveness probe (used by NFR6 uptime monitoring during load tests).
+
+    Deployed checks must use /health. Cloud Run reserves paths ending in z,
+    so on a run.app address /healthz is answered by Google with a 404 and
+    never reaches this app. /healthz stays for local runs and scripts.
+    """
     return {"status": "ok"}

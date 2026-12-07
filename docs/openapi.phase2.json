@@ -314,7 +314,7 @@
         "/healthz": {
             "get": {
                 "summary": "Healthz",
-                "description": "Liveness probe (used by NFR6 uptime monitoring during load tests).",
+                "description": "Liveness probe (used by NFR6 uptime monitoring during load tests).\n\nDeployed checks must use /health. Cloud Run reserves paths ending in z,\nso on a run.app address /healthz is answered by Google with a 404 and\nnever reaches this app. /healthz stays for local runs and scripts.",
                 "operationId": "healthz_healthz_get",
                 "responses": {
                     "200": {
@@ -325,6 +325,27 @@
                                     "additionalProperties": true,
                                     "type": "object",
                                     "title": "Response Healthz Healthz Get"
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        "/health": {
+            "get": {
+                "summary": "Healthz",
+                "description": "Liveness probe (used by NFR6 uptime monitoring during load tests).\n\nDeployed checks must use /health. Cloud Run reserves paths ending in z,\nso on a run.app address /healthz is answered by Google with a 404 and\nnever reaches this app. /healthz stays for local runs and scripts.",
+                "operationId": "healthz_health_get",
+                "responses": {
+                    "200": {
+                        "description": "Successful Response",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "additionalProperties": true,
+                                    "type": "object",
+                                    "title": "Response Healthz Health Get"
                                 }
                             }
                         }
