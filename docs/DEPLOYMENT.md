@@ -20,7 +20,7 @@ Each step says who does it.
 | Database and sign in | Firebase project: Firestore (Native mode) and Authentication | Firestore in `me-west1`, Tel Aviv |
 | Backend (FastAPI) | Cloud Run, in the same Google Cloud project | `me-west1` |
 | Frontend (Next.js) | Firebase App Hosting, building from GitHub | `europe-west4`, Netherlands |
-| Uptime (NFR6) | Cloud Monitoring uptime check on `/healthz` | global |
+| Uptime (NFR6) | Cloud Monitoring uptime check on `/health` | global |
 
 Firestore sits in Israel because it holds the students' data. App Hosting has
 no Israel region yet. The frontend stores no data, so the nearest available
@@ -69,21 +69,26 @@ team gets an account until they are.
 
 ## 2. Firebase project [You]
 
-- [ ] In the Firebase console, create a project. Its ID is permanent and
+Done on 2026-12-07, apart from the budget alert. The billing account is a
+Google Cloud free trial that ends on 2027-03-08. Upgrade it to a paid account
+before then, or every service stops, and add the budget alert at the same
+time. The pilot and the NFR6 window must not run past that date on the trial.
+
+- [x] In the Firebase console, create a project. Its ID is permanent and
   appears in URLs, so choose it with care (for example
   `enrichment-platform-pilot`). Google Analytics is not needed. Leaving it
   off means one less place student activity is recorded.
 - [ ] Upgrade to the **Blaze** plan. Cloud Run and App Hosting need a billing
   account. In Google Cloud Billing, add a **budget alert** at once. The
   model calls are billed by Anthropic and OpenAI, not here.
-- [ ] **Firestore:** create the database in Native mode, location
+- [x] **Firestore:** create the database in Native mode, location
   **`me-west1`**, starting in production mode. The location cannot be
   changed later.
-- [ ] **Authentication:** enable the **Email/Password** provider. Anyone who
+- [x] **Authentication:** enable the **Email/Password** provider. Anyone who
   creates an account by other means gets nothing: the rules read the role
   from the `users` document, which only provisioning writes, and the backend
   answers 403 without a role.
-- [ ] **Project settings, Your apps:** register a web app and keep its
+- [x] **Project settings, Your apps:** register a web app and keep its
   `apiKey`, `authDomain` and `projectId` for step 5. The web `apiKey` is a
   public identifier, not a secret.
 
@@ -95,7 +100,7 @@ cd firebase
 firebase deploy --only firestore:rules,firestore:indexes --project <PROJECT_ID>
 ```
 
-- [ ] In the console, **Firestore, Indexes**, wait until all seven indexes
+- [x] In the console, **Firestore, Indexes**, wait until all seven indexes
   read Enabled. That includes the vector index on `feedbackMemoryBank`,
   which the memory bank (FR6) needs. Building takes a few minutes.
 - [ ] If the vector index is missing, create it directly:
@@ -111,16 +116,19 @@ firebase deploy --only firestore:rules,firestore:indexes --project <PROJECT_ID>
 
 ## 4. Backend on Cloud Run
 
-- [ ] **[You]** Install the Google Cloud CLI if needed, then
+Deployed on 2026-12-07 to `me-west1`. The health check waits for the
+`/health` route to reach `main`.
+
+- [x] **[You]** Install the Google Cloud CLI if needed, then
   `gcloud auth login` and `gcloud config set project <PROJECT_ID>`.
-- [ ] **[Either]** Enable the services:
+- [x] **[Either]** Enable the services:
 
   ```bash
   gcloud services enable run.googleapis.com artifactregistry.googleapis.com \
     cloudbuild.googleapis.com secretmanager.googleapis.com
   ```
 
-- [ ] **[You]** Store the model keys in Secret Manager. Each command reads
+- [x] **[You]** Store the model keys in Secret Manager. Each command reads
   the key from what you type, so it never lands in shell history or a file:
 
   ```bash
@@ -131,8 +139,15 @@ firebase deploy --only firestore:rules,firestore:indexes --project <PROJECT_ID>
   ```
 
   If the Anthropic key needs a workspace, store `anthropic-workspace-id` the
-  same way.
-- [ ] **[Either]** Give the backend its own service account with only what
+  same way, and add
+  `ANTHROPIC_WORKSPACE_ID=anthropic-workspace-id:latest` to `--set-secrets`
+  below.
+
+  The secret names are not the variable names. `--set-secrets` maps each
+  secret to the variable the backend reads, for example `anthropic-api-key`
+  becomes `ANTHROPIC_API_KEY`. Pasting each value in the Google Cloud
+  console, **Security, Secret Manager, Create secret**, works as well.
+- [x] **[Either]** Give the backend its own service account with only what
   it needs:
 
   ```bash
@@ -142,12 +157,12 @@ firebase deploy --only firestore:rules,firestore:indexes --project <PROJECT_ID>
   gcloud projects add-iam-policy-binding <PROJECT_ID> --member=serviceAccount:$SA --role=roles/secretmanager.secretAccessor
   ```
 
-- [ ] **[Either]** Deploy from the repository root:
+- [x] **[Either]** Deploy from the repository root:
 
   ```bash
   gcloud run deploy enrichment-backend --source . --region me-west1 \
     --service-account $SA --allow-unauthenticated \
-    --timeout 960 --min-instances 1 --max-instances 3 --memory 1Gi \
+    --timeout 960 --min-instances 0 --max-instances 3 --memory 1Gi \
     --set-env-vars USE_FIRESTORE_EMULATOR=false,FIREBASE_PROJECT_ID=<PROJECT_ID>,FRONTEND_ORIGIN=https://placeholder.invalid \
     --set-secrets ANTHROPIC_API_KEY=anthropic-api-key:latest,OPENAI_API_KEY=openai-api-key:latest
   ```
@@ -156,15 +171,20 @@ firebase deploy --only firestore:rules,firestore:indexes --project <PROJECT_ID>
 
   | Setting | Reason |
   |---|---|
-  | `--allow-unauthenticated` | The browser calls the backend directly. Every API route checks the Firebase token itself (NFR4). Open without a token are `/healthz` and FastAPI's generated `/docs`, which describe the API but return no data. |
+  | `--allow-unauthenticated` | The browser calls the backend directly. Every API route checks the Firebase token itself (NFR4). Open without a token are `/health` and FastAPI's generated `/docs`, which describe the API but return no data. |
   | `--timeout 960` | Generation has a 900 second budget (NFR2b, D13), after which the backend answers 504 itself. Cloud Run's default of 300 seconds would cut it off first. |
-  | `--min-instances 1` | A cold start inside a tutor turn would eat the 15 second budget (NFR2a). Set it to 0 outside the pilot to save money. |
+  | `--min-instances 0` | Nothing is billed while nobody uses it. Raise it to 1 before the pilot and the NFR6 window (below), because a cold start inside a tutor turn would eat the 15 second budget (NFR2a). |
   | `--max-instances 3` | A cost ceiling. |
   | `--memory 1Gi` | A starting point. Raise it if the logs show memory kills. |
   | `FRONTEND_ORIGIN` | The one origin CORS allows. It gets the real address in step 5. |
 
-- [ ] **[Either]** Check it answers: `curl https://<BACKEND_URL>/healthz`
-  returns `{"status":"ok"}`.
+- [ ] **[Either]** Check it answers: `curl https://<BACKEND_URL>/health`
+  returns `{"status":"ok"}`. Use `/health`, not `/healthz`. Cloud Run
+  reserves paths ending in z, so `/healthz` gets Google's own 404 page and
+  never reaches the app. A route without a token answers 422, and one with a
+  bad token 401.
+- [ ] **[Either]** Before the pilot and the NFR6 window:
+  `gcloud run services update enrichment-backend --region me-west1 --min-instances 1`.
 
 The default CPU setting (CPU only while a request runs) is right for now.
 The one task that runs after a response, BERTScore, skips itself because the
@@ -241,7 +261,7 @@ Use team test accounts, not pilot accounts.
 ## 8. Uptime monitoring for NFR6 [Either]
 
 - [ ] Cloud Monitoring, **Uptime checks**: an HTTPS check on
-  `https://<BACKEND_URL>/healthz` every minute, from several regions, with
+  `https://<BACKEND_URL>/health` every minute, from several regions, with
   an alert by email.
 - [ ] Note the start and end of the measurement window. NFR6's verdict in
   Step 5.7 is computed over that window, with this method written next to it
