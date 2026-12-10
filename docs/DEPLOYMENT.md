@@ -194,10 +194,13 @@ gigabytes, or it will stall after each generation.
 
 ## 5. Frontend on App Hosting
 
-- [ ] **[You]** Firebase console, **App Hosting**, create a backend.
+- [x] **[You]** Firebase console, **App Hosting**, create a backend.
   Connect the GitHub repository, root directory `frontend`, live branch
-  `main`, region `europe-west4`.
-- [ ] **[Either]** Fill in the `REPLACE_` values in `frontend/apphosting.yaml`
+  `main`, region `europe-west4`. Pick the **Node 22** runtime, the version
+  the app runs on locally (CI tests on Node 20). Leave the console's
+  environment variables and secrets empty, `apphosting.yaml` holds them,
+  and associate the web app from step 2.
+- [x] **[Either]** Fill in the `REPLACE_` values in `frontend/apphosting.yaml`
   and merge to `main`. The
   `NEXT_PUBLIC_` values are compiled into the pages at build time, so
   changing one needs a new rollout, not just a restart.
