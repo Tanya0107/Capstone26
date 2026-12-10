@@ -1,6 +1,6 @@
 # Firebase App Hosting settings for the frontend (D29, docs/DEPLOYMENT.md
-# step 5). Replace every REPLACE_ value before the first rollout. None of
-# them is a secret: the Firebase web apiKey is a public identifier, and the
+# step 5), for the Firebase project capstone26-3fedc. None of these values
+# is a secret: the Firebase web apiKey is a public identifier, and the
 # model keys live only in the backend's Secret Manager.
 #
 # NEXT_PUBLIC_ values are compiled into the pages, so they need BUILD, and a
@@ -12,13 +12,13 @@ runConfig:
 
 env:
   - variable: NEXT_PUBLIC_FIREBASE_API_KEY
-    value: REPLACE_WITH_WEB_API_KEY
+    value: AIzaSyDiSdATT6NA-TZF8qs0Aiyi8DyZNdyrasA
     availability: [BUILD, RUNTIME]
   - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
-    value: REPLACE_WITH_PROJECT_ID.firebaseapp.com
+    value: capstone26-3fedc.firebaseapp.com
     availability: [BUILD, RUNTIME]
   - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
-    value: REPLACE_WITH_PROJECT_ID
+    value: capstone26-3fedc
     availability: [BUILD, RUNTIME]
   - variable: NEXT_PUBLIC_USE_EMULATORS
     value: "false"
@@ -26,8 +26,8 @@ env:
   # Generation runs for minutes and the Next.js proxy gives up at 30 seconds,
   # so the browser calls the backend directly (lib/api/backend.ts).
   - variable: NEXT_PUBLIC_BACKEND_ORIGIN
-    value: REPLACE_WITH_CLOUD_RUN_URL
+    value: https://enrichment-backend-297142685158.me-west1.run.app
     availability: [BUILD, RUNTIME]
   - variable: BACKEND_URL
-    value: REPLACE_WITH_CLOUD_RUN_URL
+    value: https://enrichment-backend-297142685158.me-west1.run.app
     availability: [BUILD, RUNTIME]
